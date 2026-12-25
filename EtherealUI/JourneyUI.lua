@@ -1,0 +1,110 @@
+-- EtherealUI Journey UI section
+EtherealUI=EtherealUI or {}
+local panel, statusText, listText, startBtn
+
+function EtherealUI:RefreshJourneyUI()
+    if not panel then return end
+    local j=self.journey
+    if statusText then
+        if j.active and j.current then statusText:SetText("|cff00ff00Journey Active|r via "..tostring(j.via or "waypoint").."\nNext: "..j.current.title..(j.current.objective and ("\n"..j.current.objective) or ""))
+        elseif j.active then statusText:SetText("|cff00ff00Journey Active|r\nNo tracked quest waypoint yet")
+        else statusText:SetText("Journey not started\nTrack quests, then Start Journey") end
+    end
+    if startBtn then startBtn:SetText(j.active and "End Journey" or "Start Journey") end
+    if listText then
+        local lines={}
+        for i,q in ipairs(j.list) do
+            table.insert(lines,i..". "..q.title..(q.isComplete and " [Turn In]" or "")..(q.pickedUp and " [new]" or ""))
+            if i>=8 then table.insert(lines,"... +"..(#j.list-8).." more"); break end
+        end
+        listText:SetText(#lines>0 and table.concat(lines,"\n") or "No tracked / picked up quests")
+    end
+end
+
+local function SaveJourneyPanel()
+    if not panel then return end
+    local pt,_,rp,x,y=panel:GetPoint()
+    EtherealUIDB.journeyPanel={shown=panel:IsShown(),point=pt,relPoint=rp,x=x,y=y,width=panel:GetWidth(),height=panel:GetHeight()}
+    if EtherealUI.config then EtherealUI.config.showJourneyUI=panel:IsShown() end
+end
+EtherealUI.SaveJourneyPanel=SaveJourneyPanel
+function EtherealUI:ShowJourneyUI() if panel then panel:Show(); SaveJourneyPanel(); self:RebuildJourney() end end
+function EtherealUI:HideJourneyUI() if panel then panel:Hide(); SaveJourneyPanel() end end
+function EtherealUI:ToggleJourneyUI() if panel then if panel:IsShown() then self:HideJourneyUI() else self:ShowJourneyUI() end end end
+
+function EtherealUI:CreateJourneyUI()
+    if panel then return end
+    panel=CreateFrame("Frame","EtherealUIJourneyPanel",UIParent,"BackdropTemplate")
+    panel:SetSize(300,360); panel:SetPoint("CENTER",UIParent,"CENTER",260,0)
+    panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
+    panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton"); panel:SetClampedToScreen(true)
+    panel:SetScript("OnDragStart",function(s) s:StartMoving() end); panel:SetScript("OnDragStop",function(s) s:StopMovingOrSizing(); SaveJourneyPanel() end)
+    local title=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOP",panel,"TOP",0,-14); title:SetText("|cff9d7bffEtherealUI Journey|r")
+    local close=CreateFrame("Button",nil,panel,"UIPanelCloseButton"); close:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-4,-4)
+    close:SetScript("OnClick",function() EtherealUI:HideJourneyUI() end)
+    statusText=panel:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); statusText:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-46); statusText:SetWidth(268); statusText:SetJustifyH("LEFT")
+    startBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); startBtn:SetSize(130,26); startBtn:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-105); startBtn:SetText("Start Journey")
+    startBtn:SetScript("OnClick",function() if EtherealUI.journey.active then EtherealUI:StopJourney() else EtherealUI:StartJourney() end end)
+    local nextBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); nextBtn:SetSize(110,26); nextBtn:SetPoint("LEFT",startBtn,"RIGHT",8,0); nextBtn:SetText("Next Quest")
+    nextBtn:SetScript("OnClick",function() EtherealUI:JourneyNext() end)
+    local clearBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); clearBtn:SetSize(130,26); clearBtn:SetPoint("TOPLEFT",startBtn,"BOTTOMLEFT",0,-6); clearBtn:SetText("Clear Tracks")
+    clearBtn:SetScript("OnClick",function() EtherealUI:ClearTracks() end)
+    local newBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); newBtn:SetSize(110,26); newBtn:SetPoint("LEFT",clearBtn,"RIGHT",8,0); newBtn:SetText("New Journey")
+    newBtn:SetScript("OnClick",function() EtherealUI:NewJourney() end)
+    local rebuildBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); rebuildBtn:SetSize(130,24); rebuildBtn:SetPoint("TOPLEFT",clearBtn,"BOTTOMLEFT",0,-6); rebuildBtn:SetText("Rebuild Journey")
+    rebuildBtn:SetScript("OnClick",function() EtherealUI:RebuildJourney(true) end)
+    listText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); listText:SetPoint("TOPLEFT",rebuildBtn,"BOTTOMLEFT",0,-12); listText:SetWidth(268); listText:SetJustifyH("LEFT"); listText:SetJustifyV("TOP")
+    panel:SetResizable(true)
+    if panel.SetResizeBounds then panel:SetResizeBounds(240,260,600,700) end
+    local grip=CreateFrame("Button",nil,panel); grip:SetSize(16,16); grip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-2,2)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown",function() panel:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseUp",function() panel:StopMovingOrSizing(); SaveJourneyPanel() end)
+    panel:SetScript("OnSizeChanged",function(s,w,h)
+        if statusText then statusText:SetWidth(math.max(100,w-32)) end
+        if listText then listText:SetWidth(math.max(100,w-32)) end
+    end)
+    -- Restore remembered position/size/shown. No save yet = hidden by default.
+    local s=EtherealUIDB.journeyPanel
+    if s then
+        if s.width and s.height then panel:SetSize(s.width,s.height) end
+        if s.point then panel:ClearAllPoints(); panel:SetPoint(s.point,UIParent,s.relPoint or s.point,s.x or 0,s.y or 0) end
+        if s.shown then panel:Show() else panel:Hide() end
+    else
+        panel:Hide()
+        EtherealUIDB.journeyPanel={shown=false}
+        if self.config then self.config.showJourneyUI=false end
+    end
+    self.journeyPanel=panel
+    -- Main buttons: Journey (active), Path + GPS + Target (grayed out)
+    -- Row is laid out from frame width so buttons never fall outside the UI.
+    if self.frame and not self.journeyButton then
+        local function MainBtn(text,enabled)
+            local b=CreateFrame("Button",nil,self.frame,"UIPanelButtonTemplate")
+            b:SetSize(52,20); b:SetText(text)
+            if not enabled then b:Disable() end
+            return b
+        end
+        local b=MainBtn("Journey",true)
+        b:SetScript("OnClick",function() EtherealUI:ToggleJourneyUI() end); self.journeyButton=b
+        self.pathButton=MainBtn("Path",true)
+        self.pathButton:SetScript("OnClick",function() EtherealUI:TogglePathUI() end)
+        self.gpsButton=MainBtn("GPS",false)
+        self.targetButton=MainBtn("Target",false)
+        local row={self.journeyButton,self.pathButton,self.gpsButton,self.targetButton}
+        local function LayoutButtons()
+            local w=EtherealUI.frame:GetWidth()
+            local inset,gap=10,4
+            local bw=math.floor((w-(inset*2)-(gap*(#row-1)))/#row)
+            for i,btn in ipairs(row) do
+                btn:ClearAllPoints()
+                btn:SetSize(bw,20)
+                btn:SetPoint("BOTTOMLEFT",EtherealUI.frame,"BOTTOMLEFT",inset+(i-1)*(bw+gap),8)
+            end
+        end
+        EtherealUI.LayoutMainButtons=LayoutButtons
+        self.frame:SetScript("OnSizeChanged",function() LayoutButtons() end)
+        LayoutButtons()
+    end
+    self:RefreshJourneyUI()
+end

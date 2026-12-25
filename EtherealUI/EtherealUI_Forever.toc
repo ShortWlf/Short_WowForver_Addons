@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: EtherealUI
+## Notes: EtherealUI core hub
+## Author: GCD
+## Version: 2.3.0
+## SavedVariables: EtherealUIDB
+## OptionalDeps: TomTom, MapWise, QuestieDB
+Config.lua
+Core.lua
+Integrations.lua
+Journey.lua
+JourneyUI.lua
+Path.lua
+MapWiseProbe.lua
+Settings.lua
