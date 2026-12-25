@@ -54,8 +54,9 @@ function EtherealUI:CreateJourneyUI()
     local rebuildBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); rebuildBtn:SetSize(130,24); rebuildBtn:SetPoint("TOPLEFT",clearBtn,"BOTTOMLEFT",0,-6); rebuildBtn:SetText("Rebuild Journey")
     rebuildBtn:SetScript("OnClick",function() EtherealUI:RebuildJourney(true) end)
     listText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); listText:SetPoint("TOPLEFT",rebuildBtn,"BOTTOMLEFT",0,-12); listText:SetWidth(268); listText:SetJustifyH("LEFT"); listText:SetJustifyV("TOP")
+    listText:SetPoint("BOTTOM",panel,"BOTTOM",0,16) -- long lists stop inside the box
     panel:SetResizable(true)
-    if panel.SetResizeBounds then panel:SetResizeBounds(240,260,600,700) end
+    if panel.SetResizeBounds then panel:SetResizeBounds(280,340,600,700) end
     local grip=CreateFrame("Button",nil,panel); grip:SetSize(16,16); grip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-2,2)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnMouseDown",function() panel:StartSizing("BOTTOMRIGHT") end)
@@ -67,7 +68,7 @@ function EtherealUI:CreateJourneyUI()
     -- Restore remembered position/size/shown. No save yet = hidden by default.
     local s=EtherealUIDB.journeyPanel
     if s then
-        if s.width and s.height then panel:SetSize(s.width,s.height) end
+        if s.width and s.height then panel:SetSize(math.max(280,s.width),math.max(340,s.height)) end
         if s.point then panel:ClearAllPoints(); panel:SetPoint(s.point,UIParent,s.relPoint or s.point,s.x or 0,s.y or 0) end
         if s.shown then panel:Show() else panel:Hide() end
     else
@@ -89,9 +90,11 @@ function EtherealUI:CreateJourneyUI()
         b:SetScript("OnClick",function() EtherealUI:ToggleJourneyUI() end); self.journeyButton=b
         self.pathButton=MainBtn("Path",true)
         self.pathButton:SetScript("OnClick",function() EtherealUI:TogglePathUI() end)
+        self.partyButton=MainBtn("Party",true)
+        self.partyButton:SetScript("OnClick",function() EtherealUI:TogglePartyUI() end)
         self.gpsButton=MainBtn("GPS",false)
         self.targetButton=MainBtn("Target",false)
-        local row={self.journeyButton,self.pathButton,self.gpsButton,self.targetButton}
+        local row={self.journeyButton,self.pathButton,self.partyButton,self.gpsButton,self.targetButton}
         local function LayoutButtons()
             local w=EtherealUI.frame:GetWidth()
             local inset,gap=10,4

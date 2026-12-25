@@ -2,7 +2,7 @@
 ## Title: EtherealUI
 ## Notes: EtherealUI core hub
 ## Author: GCD
-## Version: 2.3.0
+## Version: 2.7.1
 ## SavedVariables: EtherealUIDB
 ## OptionalDeps: TomTom, MapWise, QuestieDB
 Config.lua
@@ -11,5 +11,7 @@ Integrations.lua
 Journey.lua
 JourneyUI.lua
 Path.lua
+Markers.lua
 MapWiseProbe.lua
+Party.lua
 Settings.lua

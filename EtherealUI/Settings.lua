@@ -13,6 +13,8 @@ local OPTIONS={
  {"useTomTom","Use TomTom"},
  {"useQuestieDB","Use QuestieDB"},
  {"enablePath","Enable Path"},
+ {"enableMarkers","Enable Map Markers"},
+ {"autoShareMarkers","Auto Share Markers to Party"},
  {"enableGPS","Enable GPS (coming soon)",true},
  {"enableTarget","Enable Target (coming soon)",true},
 }
