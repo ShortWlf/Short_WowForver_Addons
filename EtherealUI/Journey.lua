@@ -49,11 +49,17 @@ local function Stamp(qid)
     EtherealUIDB.journeyOrder[qid]=EtherealUIDB.journeySeq
 end
 
+-- Drop an untracked quest, including the "recently picked up" memory of it
+function EtherealUI:ForgetQuest(qid)
+    if EtherealUIDB.journeyOrder then EtherealUIDB.journeyOrder[qid]=nil end
+    if EtherealUIDB.journeyPickedUp then EtherealUIDB.journeyPickedUp[qid]=nil end
+    self.journey.skipped[qid]=nil
+end
+
 -- Put a quest first in line and start the Journey
 function EtherealUI:PromoteQuest(qid)
     Stamp(qid)
     self.journey.skipped[qid]=nil
-    self.journey.forceRestart=true -- so MapWise gets the new order
     if self:GetConfig("enableJourney") and self:GetConfig("autoJourney") then
         self.journey.active=true; self:SetConfig("journeyActive",true)
     end
@@ -90,21 +96,26 @@ end
 -- A.db.questRoutingCharacters[guid] = {ids=..., active=true,...}
 function EtherealUI:TryMapWiseJourney(questIDs)
     if not self:GetConfig("useMapWise") then return nil end
+    if #questIDs==0 then return nil end
     local sig=table.concat(questIDs,",")
-    if self.journey.mapwiseSig==sig and not self.journey.forceRestart then
-        local Q0=self:FindMapWiseQuestRouting()
-        if Q0 and Q0.active then return "MapWise tour active" end
-    end
+    local replan=self.journey.replan
+    -- Nothing changed: don't touch MapWise at all
+    if self.journey.mapwiseSig==sig and not replan and not self.journey.forceRestart then return self.journey.via end
+    self.journey.replan=nil
     self.journey.mapwiseSig=sig
     local Q,where=self:FindMapWiseQuestRouting()
     if Q then
-        if not self.journey.forceRestart and Q.active and type(Q.ids)=="table" and #Q.ids>0 and type(Q.Add)=="function" then
-            -- Tour already running: add any new tracked/picked-up quests, keep progress
-            local have={}; for _,id in ipairs(Q.ids) do have[id]=true end
-            local added=0
-            for _,id in ipairs(questIDs) do if not have[id] then if pcall(Q.Add,Q,id) then added=added+1 end end end
-            if Q.Queue then pcall(Q.Queue,Q,0) end
-            return "MapWise tour active (+"..added.." quests)"
+        if not self.journey.forceRestart and Q.active and type(Q.ids)=="table" then
+            -- Tour already running: swap in the new order and keep MapWise's quest data
+            local ids={}; for i,id in ipairs(questIDs) do ids[i]=id end
+            -- Only plan a new leg if the first quest changed or we travelled
+            local newLeg=replan or (Q.current and Q.current.id~=ids[1])
+            if Q.CancelScan then pcall(Q.CancelScan,Q) end
+            Q.ids=ids; Q.orderManual=true
+            if newLeg then Q.current=nil end
+            if Q.Save then pcall(Q.Save,Q) end
+            if Q.Queue then pcall(Q.Queue,Q,0.5) end -- several quick changes become one update
+            return "MapWise tour updated"
         end
         self.journey.forceRestart=nil
         -- StartTour normally jumps to MapWise's Route tab. Block that for this call only.
@@ -203,11 +214,13 @@ function EtherealUI:RebuildJourney(forcePrint)
     local current=list[1]
     for _,q in ipairs(list) do if q.mapID and q.x and not q.skipped then current=q; break end end
     local old=self.journey.current
+    local hadQuests=#self.journey.list>0
     self.journey.list=list; self.journey.current=current
+    -- Last quest removed: end the Journey, which clears the arrow, trail and MapWise tour
+    if self.journey.active and hadQuests and #list==0 then self:EndJourney(false); return end
     local seq={}; for _,q in ipairs(list) do seq[#seq+1]=q.questID end
     seq=table.concat(seq,",")
     local listChanged=seq~=self.journey.seq; self.journey.seq=seq
-    if listChanged then self.journey.forceRestart=true end -- new order = new MapWise tour
 
     if self.journey.active then
         local ids={}; for _,q in ipairs(list) do table.insert(ids,q.questID) end
@@ -234,9 +247,9 @@ function EtherealUI:RebuildJourney(forcePrint)
                         end
                     end
                 end
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID,current.questID) end
                 EtherealUI:DebugPrint("|cff9d7bff[EtherealUI Journey]|r Next: "..label.." via "..tostring(self.journey.via).." | minimap trail: "..(#self.journey.waypointUIDs+1).." waypoints")
             end
-            if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID,current.questID) end
         elseif forcePrint then EtherealUI:DebugPrint("|cff9d7bff[EtherealUI Journey]|r No tracked/picked up quest waypoint. Journey quests: "..#list) end
         if forcePrint then
             local trackedCount=0; for _,q in ipairs(list) do if q.tracked then trackedCount=trackedCount+1 end end
@@ -385,7 +398,8 @@ function EtherealUI:RefreshAfterTravel()
     C_Timer.After(1.5,function() -- give the game a moment to report the new position
         self.travelQueued=false
         if not self.journey.active or (UnitOnTaxi and UnitOnTaxi("player")) then return end
-        self.journey.seq=nil -- forces a new route and arrow
+        self.journey.seq=nil -- redraw the arrow
+        self.journey.replan=true -- and plan the current leg from here
         self:RebuildJourney(true)
     end)
 end
@@ -422,9 +436,8 @@ function EtherealUI:InitJourney()
             end
             if event=="QUEST_WATCH_LIST_CHANGED" and arg1 then
                 if arg2 then EtherealUI:PromoteQuest(arg1)
-                elseif arg2==false then
-                    if EtherealUIDB.journeyOrder then EtherealUIDB.journeyOrder[arg1]=nil end
-                    if EtherealUIDB.journeyPickedUp then EtherealUIDB.journeyPickedUp[arg1]=nil end
+                elseif not (C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(arg1)) then
+                    EtherealUI:ForgetQuest(arg1) -- removed from the tracker
                 end
             end
             EtherealUI:QueueJourneyRebuild()

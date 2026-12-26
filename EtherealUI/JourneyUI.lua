@@ -92,9 +92,13 @@ function EtherealUI:CreateJourneyUI()
         self.pathButton:SetScript("OnClick",function() EtherealUI:TogglePathUI() end)
         self.partyButton=MainBtn("Party",true)
         self.partyButton:SetScript("OnClick",function() EtherealUI:TogglePartyUI() end)
-        self.gpsButton=MainBtn("GPS",false)
-        self.targetButton=MainBtn("Target",false)
-        local row={self.journeyButton,self.pathButton,self.partyButton,self.gpsButton,self.targetButton}
+        self.questsButton=MainBtn("Quests",true)
+        self.questsButton:SetScript("OnClick",function() EtherealUI:ToggleQuestsUI() end)
+        self.gpsButton=MainBtn("GPS",true)
+        self.gpsButton:SetScript("OnClick",function() EtherealUI:ToggleGPSUI() end)
+        self.targetButton=MainBtn("Combat",true)
+        self.targetButton:SetScript("OnClick",function() EtherealUI:ToggleCombatUI() end)
+        local row={self.journeyButton,self.pathButton,self.partyButton,self.questsButton,self.gpsButton,self.targetButton}
         local function LayoutButtons()
             local w=EtherealUI.frame:GetWidth()
             local inset,gap=10,4

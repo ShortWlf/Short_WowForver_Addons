@@ -1,6 +1,7 @@
 -- EtherealUI Map Markers: custom named locations, shareable with party
 EtherealUI=EtherealUI or {}
-local panel,listFrame,rows={},nameBox
+local panel,listFrame,nameBox,coordBox
+local rows={}
 local function DB() EtherealUIDB.markers=EtherealUIDB.markers or {list={}}; return EtherealUIDB.markers end
 local function Enabled() return EtherealUI:GetConfig("enableMarkers") end
 local function PlayerPos()
@@ -30,9 +31,24 @@ function EtherealUI:MarkerAddHere()
     name=string.gsub(name,"[:|]","")
     self:MarkerAdd(name,mapID,x,y,nil)
     if nameBox then nameBox:SetText("") end
-    print("|cff9d7bff[EtherealUI Markers]|r Added '"..name.."' at "..ZoneName(mapID).." "..x..", "..y)
+    local note="[EtherealUI Marker] "..name.." - "..ZoneName(mapID).." "..string.format("%.1f, %.1f (map %d)",x,y,mapID)
+    print(self.MarkerChatLink and self.MarkerChatLink(note) or note)
     if self:GetConfig("autoShareMarkers") then self:MarkerShare(#DB().list) end
 end
+-- Add a spot by typing coordinates, in the zone you are standing in
+function EtherealUI:MarkerAddAt()
+    local x,y=string.match(coordBox and coordBox:GetText() or "","^%s*(%d+%.?%d*)[%s,]+(%d+%.?%d*)%s*$")
+    x,y=tonumber(x),tonumber(y)
+    if not x or x>100 or y>100 then print("|cff9d7bff[EtherealUI Markers]|r Type coordinates like 45.2, 61.3"); return end
+    local mapID=C_Map.GetBestMapForUnit("player")
+    if not mapID then print("|cff9d7bff[EtherealUI Markers]|r Can't tell which zone you're in"); return end
+    local name=nameBox and strtrim(nameBox:GetText() or "") or ""
+    if name=="" then name="Marker "..(#DB().list+1) end
+    name=string.gsub(name,"[:|]","")
+    self:MarkerAdd(name,mapID,x,y,nil)
+    nameBox:SetText(""); coordBox:SetText("")
+end
+
 function EtherealUI:MarkerRemove(i)
     local m=table.remove(DB().list,i)
     if m then print("|cff9d7bff[EtherealUI Markers]|r Removed '"..m.name.."'") end
@@ -65,8 +81,15 @@ function EtherealUI:MarkerShare(i)
         C_ChatInfo.SendAddonMessage("ETHUI",payload,channel)
     end
     -- plain chat GPS text anyone can read / paste
-    local text="[EtherealUI Marker] "..m.name.." - "..ZoneName(m.mapID).." "..m.x..", "..m.y
-    if channel then SendChatMessage(text,channel) else print(text) end
+    local text="[EtherealUI Marker] "..m.name.." - "..ZoneName(m.mapID).." "..string.format("%.1f, %.1f (map %d)",m.x,m.y,m.mapID)
+    -- Readable text goes to your own party only, never to public or raid chat
+    if IsInGroup() then
+        local chat=(LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)) and "INSTANCE_CHAT" or "PARTY"
+        local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        send(text,chat)
+    else
+        print("|cff9d7bff[Only you can see this]|r "..(self.MarkerChatLink and self.MarkerChatLink(text) or text))
+    end
 end
 local function SendMarker(m,channel)
     if C_ChatInfo and C_ChatInfo.SendAddonMessage then
@@ -132,7 +155,7 @@ end
 function EtherealUI:CreateMarkersUI()
     if panel then return end
     panel=CreateFrame("Frame","EtherealUIMarkersPanel",UIParent,"BackdropTemplate")
-    panel:SetSize(300,410); panel:SetPoint("CENTER",UIParent,"CENTER",260,0)
+    panel:SetSize(300,440); panel:SetPoint("CENTER",UIParent,"CENTER",260,0)
     panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
     panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton"); panel:SetClampedToScreen(true)
     panel:SetScript("OnDragStart",function(s) s:StartMoving() end)
@@ -151,8 +174,15 @@ function EtherealUI:CreateMarkersUI()
     local add=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
     add:SetSize(80,24); add:SetPoint("LEFT",nameBox,"RIGHT",8,0); add:SetText("Add Here")
     add:SetScript("OnClick",function() EtherealUI:MarkerAddHere() end)
+    coordBox=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
+    coordBox:SetSize(160,20); coordBox:SetPoint("TOPLEFT",panel,"TOPLEFT",28,-92); coordBox:SetAutoFocus(false)
+    coordBox:SetScript("OnEnterPressed",function(s) EtherealUI:MarkerAddAt(); s:ClearFocus() end)
+    coordBox:SetScript("OnEscapePressed",function(s) s:ClearFocus() end)
+    local addAt=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+    addAt:SetSize(80,24); addAt:SetPoint("TOPLEFT",panel,"TOPLEFT",200,-90); addAt:SetText("Add X, Y")
+    addAt:SetScript("OnClick",function() EtherealUI:MarkerAddAt() end)
     local scroll=CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-96)
+    scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-124)
     scroll:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-30,78)
     listFrame=CreateFrame("Frame",nil,scroll); listFrame:SetSize(254,1)
     scroll:SetScrollChild(listFrame)

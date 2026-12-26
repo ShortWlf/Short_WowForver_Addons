@@ -60,7 +60,7 @@ end
 function EtherealUI:ResetUIPositions()
     EtherealUIDB.frame=nil; EtherealUIDB.mini=nil; EtherealUIDB.journeyPanel={shown=false}
     EtherealUIDB.minimized=false
-    if self.frame then self.frame:ClearAllPoints(); self.frame:SetSize(300,100); self.frame:SetPoint("CENTER",UIParent,"CENTER",0,0); self.frame:Show() end
+    if self.frame then self.frame:ClearAllPoints(); self.frame:SetSize(350,100); self.frame:SetPoint("CENTER",UIParent,"CENTER",0,0); self.frame:Show() end
     if self.miniButton then self.miniButton:ClearAllPoints(); self.miniButton:SetPoint("CENTER",UIParent,"CENTER",0,120) end
     if self.journeyPanel then self.journeyPanel:ClearAllPoints(); self.journeyPanel:SetSize(300,360); self.journeyPanel:SetPoint("CENTER",UIParent,"CENTER",260,0); self.journeyPanel:Hide() end
     if self.LayoutMainButtons then self.LayoutMainButtons() end

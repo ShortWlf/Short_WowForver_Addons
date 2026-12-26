@@ -5,7 +5,8 @@ local rows={}
 local locBtn,questBtn,questPanel,questTitle,questText
 local PREFIX="ETHUIP"
 local tracked,trackUID,trackTicker,lastSpot -- who we are tracking
-local waitingFor,parts -- whose quest list we asked for
+local sendResult,echoed,answered -- used to explain a failed request
+local waitingFor,parts,waitingGUID -- whose quest list we asked for
 local mapPin
 local function DB() EtherealUIDB.party=EtherealUIDB.party or {}; return EtherealUIDB.party end
 
@@ -17,7 +18,9 @@ end
 local function Send(msg)
     if not (IsInGroup() and C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
     local channel=(LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)) and "INSTANCE_CHAT" or "PARTY"
-    C_ChatInfo.SendAddonMessage(PREFIX,msg,channel)
+    local result=C_ChatInfo.SendAddonMessage(PREFIX,msg,channel)
+    if string.sub(msg,1,3)=="REQ" then sendResult=result end
+    EtherealUI:DebugPrint("Party sent on "..channel.." result="..tostring(result).." : "..string.sub(msg,1,3))
 end
 
 local function RefreshButtons()
@@ -128,12 +131,20 @@ end
 function EtherealUI:RequestMemberQuests(name)
     waitingFor,parts=name,{}
     ShowQuestText(name,"Asking...")
-    Send("REQ\t"..name)
+    local unit=UnitFor(name)
+    if not unit then ShowQuestText(name,"They are no longer in your party."); return end
+    waitingGUID=UnitGUID(unit)
+    sendResult,echoed,answered=nil,false,false
+    Send("REQ\t"..UnitGUID("player").."\t"..waitingGUID)
     local asked=parts
     C_Timer.After(5,function()
         if waitingFor==name and parts==asked then
             waitingFor=nil
-            ShowQuestText(name,"No full reply.\nThey need this version of EtherealUI.")
+            local why
+            if answered then why="Their addon answered, but the list did not arrive.\nAsk them for any red error."
+            elseif echoed then why="Your request went out, but their addon did not answer.\nSend them your whole EtherealUI folder and have them restart the game."
+            else why="Your request did not go out (result="..tostring(sendResult)..")." end
+            ShowQuestText(name,why)
         end
     end)
 end
@@ -152,21 +163,27 @@ local function SendMyQuests(requester)
     end
     chunks[#chunks+1]=current
     for n,chunk in ipairs(chunks) do
-        C_Timer.After((n-1)*0.3,function() Send("Q\t"..requester.."\t"..n.."\t"..#chunks.."\t"..chunk) end)
+        C_Timer.After((n-1)*0.3,function() Send("Q\t"..requester.."\t"..UnitGUID("player").."\t"..n.."\t"..#chunks.."\t"..chunk) end)
     end
 end
 
+-- Players are matched by character ID (GUID), so name and server formats don't matter
 local function OnMessage(msg,sender)
-    local me=UnitName("player")
-    sender=Short(sender)
-    if sender==me then return end
-    local target=string.match(msg,"^REQ\t(.+)$")
+    EtherealUI:DebugPrint("Party got from "..tostring(sender).." : "..string.sub(msg,1,3))
+    local me=UnitGUID("player")
+    local requester,target=string.match(msg,"^REQ\t([^\t]+)\t([^\t]+)$")
     if target then
-        if target==me then SendMyQuests(sender) end
+        if requester==me then echoed=true end -- the game sends our own message back to us
+        if target==me then Send("A\t"..requester.."\t"..me); SendMyQuests(requester) end
         return
     end
-    local who,n,total,chunk=string.match(msg,"^Q\t([^\t]+)\t(%d+)\t(%d+)\t(.*)$")
-    if who~=me or sender~=waitingFor then return end
+    local ackTo,ackFrom=string.match(msg,"^A\t([^\t]+)\t([^\t]+)$")
+    if ackTo then
+        if ackTo==me and ackFrom==waitingGUID then answered=true end
+        return
+    end
+    local who,from,n,total,chunk=string.match(msg,"^Q\t([^\t]+)\t([^\t]+)\t(%d+)\t(%d+)\t(.*)$")
+    if who~=me or not waitingFor or from~=waitingGUID then return end
     parts[tonumber(n)]=chunk
     for i=1,tonumber(total) do if not parts[i] then return end end
     local lines,count={},0
@@ -175,7 +192,7 @@ local function OnMessage(msg,sender)
         if count<=20 then lines[#lines+1]=title..(done=="1" and " |cff00ff00(done)|r" or "") end
     end
     if count>20 then lines[#lines+1]="... +"..(count-20).." more" end
-    ShowQuestText(sender,count>0 and table.concat(lines,"\n") or "No quests")
+    ShowQuestText(waitingFor,count>0 and table.concat(lines,"\n") or "No quests")
     waitingFor=nil
 end
 

@@ -14,4 +14,7 @@ Path.lua
 Markers.lua
 MapWiseProbe.lua
 Party.lua
+Quests.lua
+GPS.lua
+Combat.lua
 Settings.lua

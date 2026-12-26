@@ -1,6 +1,6 @@
 -- EtherealUI Core - WoW Forever 16001
 EtherealUI = EtherealUI or {}
-EtherealUI.version = "2.7.1"
+EtherealUI.version = "2.7.3"
 EtherealUI.modules = EtherealUI.modules or {}
 
 function EtherealUI:RegisterModule(name, module)
@@ -76,10 +76,10 @@ end
 
 local function CreateMainFrame()
     frame=CreateFrame("Frame","EtherealUIFrame",UIParent,"BackdropTemplate")
-    frame:SetSize(300,100); frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
+    frame:SetSize(350,100); frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
     frame:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
     frame:SetMovable(true); frame:SetResizable(true)
-    if frame.SetResizeBounds then frame:SetResizeBounds(300,100,500,300) end
+    if frame.SetResizeBounds then frame:SetResizeBounds(350,100,500,300) end
     frame:EnableMouse(true); frame:RegisterForDrag("LeftButton"); frame:SetClampedToScreen(true)
     frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing(); SaveFrame() end)
@@ -98,7 +98,7 @@ loader:SetScript("OnEvent",function(self,event,arg1)
     if event=="ADDON_LOADED" and arg1=="EtherealUI" then EtherealUI:InitConfig()
     elseif event=="PLAYER_LOGIN" then
         EtherealUI:InitConfig(); CreateMainFrame(); CreateMiniButton()
-        if EtherealUIDB.frame then local s=EtherealUIDB.frame; frame:ClearAllPoints(); frame:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 0); if s.width and s.height then frame:SetSize(math.max(300,s.width),math.max(100,s.height)) end end
+        if EtherealUIDB.frame then local s=EtherealUIDB.frame; frame:ClearAllPoints(); frame:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 0); if s.width and s.height then frame:SetSize(math.max(350,s.width),math.max(100,s.height)) end end
         if EtherealUIDB.mini then local s=EtherealUIDB.mini; miniButton:ClearAllPoints(); miniButton:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 120) end
         if EtherealUI.CreateSettings then EtherealUI:CreateSettings() end
         if EtherealUI.InitIntegrations then EtherealUI:InitIntegrations() end
@@ -106,6 +106,9 @@ loader:SetScript("OnEvent",function(self,event,arg1)
         if EtherealUI.InitPath then EtherealUI:InitPath() end
         if EtherealUI.InitMarkers then EtherealUI:InitMarkers() end
         if EtherealUI.InitParty then EtherealUI:InitParty() end
+        if EtherealUI.InitQuests then EtherealUI:InitQuests() end
+        if EtherealUI.InitGPS then EtherealUI:InitGPS() end
+        if EtherealUI.InitCombat then EtherealUI:InitCombat() end
         EtherealUI:ApplyConfig()
         print("|cff9d7bff[EtherealUI]|r v"..EtherealUI.version.." loaded. /ethui config")
     end
@@ -135,6 +138,9 @@ SlashCmdList["ETHEREALUI"]=function(msg)
     elseif msg=="path stop" then if EtherealUI.PathStopRecording then EtherealUI:PathStopRecording() end
     elseif msg=="path show" then if EtherealUI.PathShowTrail then EtherealUI:PathShowTrail() end
     elseif msg=="path clear" then if EtherealUI.PathClear then EtherealUI:PathClear() end
+    elseif msg=="combat" then if EtherealUI.ToggleCombatUI then EtherealUI:ToggleCombatUI() end
+    elseif msg=="gps" then if EtherealUI.ToggleGPSUI then EtherealUI:ToggleGPSUI() end
+    elseif msg=="quests" then if EtherealUI.ToggleQuestsUI then EtherealUI:ToggleQuestsUI() end
     elseif msg=="party" then if EtherealUI.TogglePartyUI then EtherealUI:TogglePartyUI() end
     elseif msg=="markers" or msg=="marker" then if EtherealUI.ToggleMarkersUI then EtherealUI:ToggleMarkersUI() end
     elseif msg=="markers sync" then if EtherealUI.MarkersSyncGroup then EtherealUI:MarkersSyncGroup() end

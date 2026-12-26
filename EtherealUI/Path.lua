@@ -65,6 +65,58 @@ function EtherealUI:PathShowTrail()
         print("|cff9d7bff[EtherealUI Path]|r No TomTom, pinned path start only")
     end
 end
+-- Named paths, saved between sessions
+local listFrame,nameBox
+local rows={}
+local function Saved() EtherealUIDB.savedPaths=EtherealUIDB.savedPaths or {}; return EtherealUIDB.savedPaths end
+local function Copy(points)
+    local out={}
+    for i,p in ipairs(points) do out[i]={mapID=p.mapID,x=p.x,y=p.y} end
+    return out
+end
+
+function EtherealUI:PathSave(name)
+    name=strtrim(name or "")
+    if name=="" then print("|cff9d7bff[EtherealUI Path]|r Type a name first"); return end
+    if #DB().points==0 then print("|cff9d7bff[EtherealUI Path]|r No points to save"); return end
+    Saved()[name]=Copy(DB().points)
+    print("|cff9d7bff[EtherealUI Path]|r Saved "..name)
+    self:PathListRefresh()
+end
+
+function EtherealUI:PathLoad(name)
+    local points=Saved()[name]; if not points then return end
+    if self.pathRecording then self:PathStopRecording() end
+    DB().points=Copy(points); Refresh(); self:PathShowTrail()
+end
+
+function EtherealUI:PathListRefresh()
+    if not listFrame then return end
+    local names={}
+    for name in pairs(Saved()) do names[#names+1]=name end
+    table.sort(names)
+    for i,name in ipairs(names) do
+        local row=rows[i]
+        if not row then
+            row=CreateFrame("Frame",nil,listFrame); row:SetSize(184,22)
+            row:SetPoint("TOPLEFT",listFrame,"TOPLEFT",0,-(i-1)*24)
+            row.label=row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+            row.label:SetPoint("LEFT",row,"LEFT",0,0); row.label:SetWidth(108)
+            row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
+            local function Small(text,x,w,fn)
+                local b=CreateFrame("Button",nil,row,"UIPanelButtonTemplate")
+                b:SetSize(w,20); b:SetPoint("LEFT",row,"LEFT",x,0); b:SetText(text); b:SetScript("OnClick",fn)
+            end
+            Small("Load",112,44,function() EtherealUI:PathLoad(row.name) end)
+            Small("X",160,22,function() Saved()[row.name]=nil; EtherealUI:PathListRefresh() end)
+            rows[i]=row
+        end
+        row.name=name; row.label:SetText(name); row:Show()
+    end
+    for i=#names+1,#rows do rows[i]:Hide() end
+    listFrame:SetHeight(math.max(1,#names*24))
+end
+
 function EtherealUI:TogglePathUI()
     if not panel then self:CreatePathUI() end
     if panel:IsShown() then panel:Hide(); DB().shown=false
@@ -73,7 +125,7 @@ end
 function EtherealUI:CreatePathUI()
     if panel then return end
     panel=CreateFrame("Frame","EtherealUIPathPanel",UIParent,"BackdropTemplate")
-    panel:SetSize(240,210); panel:SetPoint("CENTER",UIParent,"CENTER",-260,0)
+    panel:SetSize(240,400); panel:SetPoint("CENTER",UIParent,"CENTER",-260,0)
     panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
     panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton"); panel:SetClampedToScreen(true)
     panel:SetScript("OnDragStart",function(s) s:StartMoving() end)
@@ -92,6 +144,19 @@ function EtherealUI:CreatePathUI()
     Btn("Drop Point Here",-102,function() EtherealUI:PathDropPoint(true) end)
     Btn("Show Trail on Minimap",-132,function() EtherealUI:PathShowTrail() end)
     Btn("Clear Path",-162,function() EtherealUI:PathClear() end)
+    nameBox=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
+    nameBox:SetSize(130,20); nameBox:SetPoint("TOPLEFT",panel,"TOPLEFT",24,-198)
+    nameBox:SetAutoFocus(false); nameBox:SetMaxLetters(30)
+    local function Save() EtherealUI:PathSave(nameBox:GetText()); nameBox:ClearFocus() end
+    nameBox:SetScript("OnEnterPressed",Save)
+    nameBox:SetScript("OnEscapePressed",function(s) s:ClearFocus() end)
+    local save=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+    save:SetSize(56,22); save:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-18,-197); save:SetText("Save"); save:SetScript("OnClick",Save)
+    local scroll=CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",18,-228)
+    scroll:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-34,14)
+    listFrame=CreateFrame("Frame",nil,scroll); listFrame:SetSize(184,1); scroll:SetScrollChild(listFrame)
+    self:PathListRefresh()
     local d=DB()
     if d.point then panel:ClearAllPoints(); panel:SetPoint(d.point,UIParent,d.relPoint or d.point,d.x or 0,d.y or 0) end
     if d.shown then panel:Show() else panel:Hide() end
