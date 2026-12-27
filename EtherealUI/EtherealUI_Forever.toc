@@ -2,7 +2,7 @@
 ## Title: EtherealUI
 ## Notes: EtherealUI core hub
 ## Author: GCD
-## Version: 2.7.1
+## Version: 2.7.6
 ## SavedVariables: EtherealUIDB
 ## OptionalDeps: TomTom, MapWise, QuestieDB
 Config.lua
@@ -22,4 +22,5 @@ Buttons.lua
 Hero.lua
 Lists.lua
 Hotkeys.lua
+Scale.lua
 Settings.lua

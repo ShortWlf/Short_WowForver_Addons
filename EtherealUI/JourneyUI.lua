@@ -124,14 +124,17 @@ function EtherealUI:CreateJourneyUI()
         for _,g in ipairs(groups) do
             local menu=CreateFrame("Frame",nil,main,"BackdropTemplate")
             menu:SetFrameStrata("DIALOG"); menu:EnableMouse(true); menu:SetClampedToScreen(true)
-            menu:SetSize(136,#g[2]*26+16)
+            menu:SetSize(136,#g[2]*26+36)
             menu:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
             menu:Hide(); g.menu=menu
             for i,btn in ipairs(g[2]) do
                 btn:SetParent(menu); btn:ClearAllPoints(); btn:SetSize(116,22)
-                btn:SetPoint("TOP",menu,"TOP",0,-9-(i-1)*26)
+                btn:SetPoint("TOP",menu,"TOP",0,-29-(i-1)*26)
                 btn:HookScript("OnClick",CloseMenus)
             end
+            local x=CreateFrame("Button",nil,menu,"UIPanelCloseButton")
+            x:SetSize(24,24); x:SetPoint("TOPRIGHT",menu,"TOPRIGHT",-2,-2)
+            x:SetScript("OnClick",function() menu:Hide() end)
             g.button=MainBtn(g[1],true)
             g.button:SetScript("OnClick",function()
                 local show=not menu:IsShown()

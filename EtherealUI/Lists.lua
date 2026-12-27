@@ -9,6 +9,23 @@ local function FriendData()
         local f=C_FriendList.GetFriendInfoByIndex(i)
         if f then out[#out+1]={name=f.name,online=f.connected,info=f.connected and ((f.level or "?").." "..(f.className or "")) or "offline"} end
     end
+    -- Battle.net friends (Forever often adds friends this way)
+    local have={} for _,e in ipairs(out) do have[e.name]=true end
+    if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+        for i=1,(BNGetNumFriends() or 0) do
+            local a=C_BattleNet.GetFriendAccountInfo(i)
+            if a then
+                local g=a.gameAccountInfo or {}
+                local who=g.characterName
+                if who=="" then who=nil end
+                local name=who or a.accountName or a.battleTag or "?"
+                if not have[name] then
+                    out[#out+1]={name=name,online=g.isOnline and true or false,bnet=true,noChar=not who,
+                        info=g.isOnline and ((g.characterLevel or "").." "..(g.className or "").." (Battle.net)") or "offline (Battle.net)"}
+                end
+            end
+        end
+    end
     return out
 end
 local function GuildData()
@@ -34,7 +51,8 @@ local function Refresh(w)
         if e then
             row.who=e.name
             row.label:SetText((e.online and "|cffffffff" or "|cff808080")..e.name.."|r  |cffaaaaaa"..e.info.."|r")
-            if e.online then row.inv:Enable() else row.inv:Disable() end
+            if e.online and not e.noChar then row.inv:Enable() else row.inv:Disable() end
+            if row.del then row.del:SetShown(not e.bnet) end -- remove Battle.net friends in the game's own window
             row:Show()
         else row:Hide() end
     end
@@ -61,9 +79,28 @@ local function Window(kind,title,data,isFriends)
     if isFriends then
         local box=CreateFrame("EditBox",nil,w,"InputBoxTemplate")
         box:SetSize(150,20); box:SetPoint("TOPLEFT",w,"TOPLEFT",190,-42); box:SetAutoFocus(false)
-        local function Add() local n=strtrim(box:GetText() or ""); if n~="" then C_FriendList.AddFriend(n); box:SetText("") end; box:ClearFocus() end
+        local function Add()
+            local n=strtrim(box:GetText() or ""); box:ClearFocus()
+            if n=="" then return end
+            local say="|cff9d7bff[EtherealUI Friends]|r "
+            if n:find("#") then
+                if BNSendFriendInvite then BNSendFriendInvite(n); print(say.."Battle.net request sent to "..n) end
+                box:SetText(""); return
+            end
+            if not n:find("[ %-]") then print(say.."Type the full name, first and last (or a BattleTag like Name#1234)."); return end
+            C_FriendList.AddFriend(n); box:SetText("")
+            C_Timer.After(3,function()
+                C_FriendList.ShowFriends()
+                if not C_FriendList.GetFriendInfo(n) then print(say..n.." isn't on your list yet. If the game sent a request, they need to accept it. Otherwise use 'Blizzard Add'.") end
+            end)
+        end
         box:SetScript("OnEnterPressed",Add); box:SetScript("OnEscapePressed",function(s) s:ClearFocus() end)
         Btn(w,"Add",60,Add):SetPoint("TOPLEFT",w,"TOPLEFT",350,-42)
+        -- fallback: the game's own friends window
+        Btn(w,"Blizzard Add",100,function()
+            if InCombatLockdown() then return end
+            if ToggleFriendsFrame then ToggleFriendsFrame(1) end
+        end):SetPoint("TOPLEFT",w,"TOPLEFT",40,-12)
     end
     for i=1,10 do
         local row=CreateFrame("Frame",nil,w); row:SetSize(412,22); row:SetPoint("TOPLEFT",w,"TOPLEFT",14,-72-(i-1)*25)
@@ -80,7 +117,7 @@ local function Window(kind,title,data,isFriends)
                 if del.sure==row.who then C_FriendList.RemoveFriend(row.who); del.sure=nil; del:SetText("X")
                 else del.sure=row.who; del:SetText("Sure?"); C_Timer.After(4,function() del.sure=nil; del:SetText("X") end) end
             end)
-            del:SetPoint("LEFT",row,"LEFT",368,0)
+            del:SetPoint("LEFT",row,"LEFT",368,0); row.del=del
         end
         w.rows[i]=row
     end
@@ -95,6 +132,7 @@ local function Window(kind,title,data,isFriends)
     w:SetScript("OnShow",function(s)
         s:RegisterEvent(isFriends and "FRIENDLIST_UPDATE" or "GUILD_ROSTER_UPDATE")
         if isFriends then C_FriendList.ShowFriends() elseif C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
+        if isFriends then pcall(s.RegisterEvent,s,"BN_FRIEND_INFO_CHANGED") end
         Refresh(s)
     end)
     w:SetScript("OnHide",function(s) s:UnregisterAllEvents() end)

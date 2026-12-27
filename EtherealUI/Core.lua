@@ -1,6 +1,6 @@
 -- EtherealUI Core - WoW Forever 16001
 EtherealUI = EtherealUI or {}
-EtherealUI.version = "2.7.5"
+EtherealUI.version = "2.7.6"
 EtherealUI.modules = EtherealUI.modules or {}
 
 function EtherealUI:RegisterModule(name, module)
@@ -34,9 +34,8 @@ end
 
 function EtherealUI:ApplyConfig()
     if not frame or not miniButton then return end
-    if not self:GetConfig("showVersionUI") then
-        frame:Hide(); miniButton:Hide()
-    elseif EtherealUIDB.minimized == true then
+    -- the main window is never fully hidden (the - button still minimizes it)
+    if EtherealUIDB.minimized == true then
         frame:Hide(); miniButton:Show()
     else
         miniButton:Hide(); frame:Show()

@@ -6,7 +6,7 @@ local checks,pages,tabs={},{},{}
 -- To add an option later, add {key,label} to a tab (or add a whole new tab).
 -- store="social" options are saved with the Social features instead of the main config.
 local TABS={
-    {"General",{{"showVersionUI","Show main window"},{"debug","Debug mode"},{"useTomTom","Use TomTom"}}},
+    {"General",{{"debug","Debug mode"},{"useTomTom","Use TomTom"}}},
     {"Journey",{{"enableJourney","Enable Journey"},{"autoJourney","Auto Journey"},{"autoTrackQuests","Auto-track picked up quests"},
         {"autoStartOnPickup","Picking up a quest starts the Journey"},{"showAllJourneyWaypoints","Minimap trail waypoints"},
         {"useMapWise","Use MapWise"},{"useQuestieDB","Use QuestieDB"},{"enablePath","Enable Path"}}},
@@ -50,7 +50,7 @@ local function CreatePanel()
     title:SetPoint("TOP",panel,"TOP",0,-14); title:SetText("|cff9d7bffEtherealUI Settings|r")
     local close=CreateFrame("Button",nil,panel,"UIPanelCloseButton")
     close:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-4,-4)
-    local width=math.floor((420-28-4*(#TABS-1))/#TABS)
+    local width=math.floor((420-28-4*#TABS)/(#TABS+1)) -- room for UI Scale in the row
     for i,tab in ipairs(TABS) do
         tabs[i]=Button(panel,tab[1],width,function() ShowTab(i) end)
         tabs[i]:SetPoint("TOPLEFT",panel,"TOPLEFT",14+(i-1)*(width+4),-40)
@@ -81,6 +81,8 @@ local function CreatePanel()
     positions:SetPoint("LEFT",reset,"RIGHT",8,0)
     local custom=Button(panel,"Buttons",96,function() if EtherealUI.ToggleButtonsUI then EtherealUI:ToggleButtonsUI() end end)
     custom:SetPoint("LEFT",positions,"RIGHT",8,0)
+    local scale=Button(panel,"UI Scale",width,function() if EtherealUI.ToggleScaleUI then EtherealUI:ToggleScaleUI() end end)
+    scale:SetPoint("TOPLEFT",panel,"TOPLEFT",14+#TABS*(width+4),-40)
     ShowTab(1); panel:Hide()
     if UISpecialFrames then table.insert(UISpecialFrames,"EtherealUISettingsPanel") end -- Esc closes it
     EtherealUI.optionsPanel=panel
@@ -90,7 +92,7 @@ function EtherealUI:OpenSettings()
     if not panel then CreatePanel() end
     if panel:IsShown() then panel:Hide() else panel:Show(); self:RefreshSettings() end
 end
-EtherealUI.ToggleSettings=EtherealUI.OpenSettings
+EtherealUI.ToggleSettings=function(self) self:OpenSettings() end
 
 function EtherealUI:CreateSettings()
     if not panel then CreatePanel() end

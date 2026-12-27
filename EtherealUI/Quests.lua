@@ -86,6 +86,24 @@ local function ShowLink(qid)
     linkBox.edit:SetFocus(); linkBox.edit:HighlightText()
 end
 
+-- Stretch the rows to match the window width
+local function LayoutRow(row,width)
+    row:SetWidth(width)
+    row.label:SetWidth(width-158)
+    row.fold:SetWidth(width-60)
+    row.web:ClearAllPoints(); row.web:SetPoint("RIGHT",row,"RIGHT",-90,0)
+    row.share:ClearAllPoints(); row.share:SetPoint("RIGHT",row,"RIGHT",-42,0)
+    row.drop:ClearAllPoints(); row.drop:SetPoint("RIGHT",row,"RIGHT",0,0)
+    row.only:ClearAllPoints(); row.only:SetPoint("RIGHT",row,"RIGHT",0,0)
+end
+
+local function Layout()
+    if not content then return end
+    local width=panel:GetWidth()-56
+    content:SetWidth(width)
+    for _,row in ipairs(rows) do LayoutRow(row,width) end
+end
+
 local function Row(i)
     if rows[i] then return rows[i] end
     local row=CreateFrame("Frame",nil,content); row:SetSize(344,22)
@@ -115,7 +133,7 @@ local function Row(i)
         EtherealUI:RefreshQuestsUI()
     end)
     row.fold:Hide(); row.only:Hide()
-    rows[i]=row; return row
+    rows[i]=row; LayoutRow(row,panel:GetWidth()-56); return row
 end
 
 function EtherealUI:RefreshQuestsUI()
@@ -195,8 +213,37 @@ function EtherealUI:CreateQuestsUI()
     content=CreateFrame("Frame",nil,scroll); content:SetSize(344,1); scroll:SetScrollChild(content)
     local d=DB()
     if d.point then panel:ClearAllPoints(); panel:SetPoint(d.point,UIParent,d.relPoint or d.point,d.x or 0,d.y or 0) end
+    -- drag either bottom corner to resize
+    panel:SetResizable(true)
+    if panel.SetResizeBounds then panel:SetResizeBounds(360,250,700,700) end
+    panel:SetSize(d.width or 400,d.height or 400)
+    panel:SetScript("OnSizeChanged",Layout)
+    for _,corner in ipairs({"BOTTOMLEFT","BOTTOMRIGHT"}) do
+        local grip=CreateFrame("Button",nil,panel)
+        grip:SetSize(16,16); grip:SetPoint(corner,panel,corner,corner=="BOTTOMLEFT" and 4 or -4,4)
+        grip:SetFrameLevel(panel:GetFrameLevel()+10)
+        local tex=grip:CreateTexture(nil,"OVERLAY"); tex:SetAllPoints(grip)
+        tex:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+        if corner=="BOTTOMLEFT" then tex:SetTexCoord(1,0,0,1) end -- mirror it for the left side
+        grip:SetScript("OnMouseDown",function() panel:StartSizing(corner) end)
+        grip:SetScript("OnMouseUp",function()
+            panel:StopMovingOrSizing()
+            d.width,d.height=panel:GetWidth(),panel:GetHeight()
+            local pt,_,rp,x,y=panel:GetPoint(); d.point,d.relPoint,d.x,d.y=pt,rp,x,y
+        end)
+    end
+    Layout()
     if d.shown then panel:Show() else panel:Hide() end
     self.questsPanel=panel
+end
+
+-- used by the UI Scale sliders
+function EtherealUI:GetQuestsSize() local d=DB(); return d.width or 400,d.height or 400 end
+function EtherealUI:SetQuestsSize(w,h)
+    local d=DB()
+    if w then d.width=w end
+    if h then d.height=h end
+    if panel then panel:SetSize(d.width or 400,d.height or 400); Layout() end
 end
 
 function EtherealUI:ToggleQuestsUI()
