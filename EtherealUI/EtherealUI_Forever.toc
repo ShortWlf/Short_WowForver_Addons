@@ -17,4 +17,7 @@ Party.lua
 Quests.lua
 GPS.lua
 Combat.lua
+Social.lua
+Buttons.lua
+Hero.lua
 Settings.lua

@@ -1,6 +1,6 @@
 -- EtherealUI Core - WoW Forever 16001
 EtherealUI = EtherealUI or {}
-EtherealUI.version = "2.7.3"
+EtherealUI.version = "2.7.1"
 EtherealUI.modules = EtherealUI.modules or {}
 
 function EtherealUI:RegisterModule(name, module)
@@ -76,16 +76,16 @@ end
 
 local function CreateMainFrame()
     frame=CreateFrame("Frame","EtherealUIFrame",UIParent,"BackdropTemplate")
-    frame:SetSize(350,100); frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
+    frame:SetSize(260,70); frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
     frame:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
     frame:SetMovable(true); frame:SetResizable(true)
-    if frame.SetResizeBounds then frame:SetResizeBounds(350,100,500,300) end
+    if frame.SetResizeBounds then frame:SetResizeBounds(260,70,500,300) end
     frame:EnableMouse(true); frame:RegisterForDrag("LeftButton"); frame:SetClampedToScreen(true)
     frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing(); SaveFrame() end)
-    local title=frame:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("CENTER",frame,"CENTER",0,14); title:SetText("|cff9d7bffEtherealUI|r")
-    local version=frame:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); version:SetPoint("TOP",title,"BOTTOM",0,-2); version:SetText("Version "..EtherealUI.version)
-    debugText=frame:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); debugText:SetPoint("TOP",version,"BOTTOM",0,-4); debugText:SetTextColor(1,0.8,0); debugText:Hide()
+    local title=frame:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("TOP",frame,"TOP",0,-8); title:SetText("|cff9d7bffEtherealUI|r")
+    local version=frame:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); version:SetPoint("TOP",title,"BOTTOM",0,0); version:SetText("Version "..EtherealUI.version)
+    debugText=frame:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); debugText:SetPoint("TOP",frame,"BOTTOM",0,-2); debugText:SetTextColor(1,0.8,0); debugText:Hide()
     local minBtn=CreateFrame("Button",nil,frame,"UIPanelButtonTemplate"); minBtn:SetSize(22,22); minBtn:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-6,-6); minBtn:SetText("-"); minBtn:SetScript("OnClick",function() EtherealUI:Minimize() end)
     local grip=CreateFrame("Button",nil,frame); grip:SetSize(16,16); grip:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
@@ -98,7 +98,7 @@ loader:SetScript("OnEvent",function(self,event,arg1)
     if event=="ADDON_LOADED" and arg1=="EtherealUI" then EtherealUI:InitConfig()
     elseif event=="PLAYER_LOGIN" then
         EtherealUI:InitConfig(); CreateMainFrame(); CreateMiniButton()
-        if EtherealUIDB.frame then local s=EtherealUIDB.frame; frame:ClearAllPoints(); frame:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 0); if s.width and s.height then frame:SetSize(math.max(350,s.width),math.max(100,s.height)) end end
+        if EtherealUIDB.frame then local s=EtherealUIDB.frame; frame:ClearAllPoints(); frame:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 0); if s.width and s.height then frame:SetSize(math.max(260,s.width),math.max(70,s.height)) end end
         if EtherealUIDB.mini then local s=EtherealUIDB.mini; miniButton:ClearAllPoints(); miniButton:SetPoint(s.point or "CENTER",UIParent,s.relPoint or "CENTER",s.x or 0,s.y or 120) end
         if EtherealUI.CreateSettings then EtherealUI:CreateSettings() end
         if EtherealUI.InitIntegrations then EtherealUI:InitIntegrations() end
@@ -109,6 +109,7 @@ loader:SetScript("OnEvent",function(self,event,arg1)
         if EtherealUI.InitQuests then EtherealUI:InitQuests() end
         if EtherealUI.InitGPS then EtherealUI:InitGPS() end
         if EtherealUI.InitCombat then EtherealUI:InitCombat() end
+        if EtherealUI.InitSocial then EtherealUI:InitSocial() end
         EtherealUI:ApplyConfig()
         print("|cff9d7bff[EtherealUI]|r v"..EtherealUI.version.." loaded. /ethui config")
     end
@@ -138,6 +139,7 @@ SlashCmdList["ETHEREALUI"]=function(msg)
     elseif msg=="path stop" then if EtherealUI.PathStopRecording then EtherealUI:PathStopRecording() end
     elseif msg=="path show" then if EtherealUI.PathShowTrail then EtherealUI:PathShowTrail() end
     elseif msg=="path clear" then if EtherealUI.PathClear then EtherealUI:PathClear() end
+    elseif msg=="social" then if EtherealUI.ToggleSocialUI then EtherealUI:ToggleSocialUI() end
     elseif msg=="combat" then if EtherealUI.ToggleCombatUI then EtherealUI:ToggleCombatUI() end
     elseif msg=="gps" then if EtherealUI.ToggleGPSUI then EtherealUI:ToggleGPSUI() end
     elseif msg=="quests" then if EtherealUI.ToggleQuestsUI then EtherealUI:ToggleQuestsUI() end

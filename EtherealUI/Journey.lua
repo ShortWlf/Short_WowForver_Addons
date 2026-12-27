@@ -228,7 +228,7 @@ function EtherealUI:RebuildJourney(forcePrint)
         self.journey.via=viaMapWise
         if current and current.mapID and current.x then
             local changed=listChanged or not old or old.questID~=current.questID or math.abs((old.x or 0)-current.x)>0.5 or math.abs((old.y or 0)-current.y)>0.5 or forcePrint
-            if changed then
+            if changed and not self.markerTrail then -- a marker trail has the arrow
                 -- Clear old trail
                 if TomTom and TomTom.RemoveWaypoint then
                     if self.journey.waypointUID then pcall(TomTom.RemoveWaypoint,TomTom,self.journey.waypointUID) end

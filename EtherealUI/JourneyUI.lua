@@ -98,17 +98,75 @@ function EtherealUI:CreateJourneyUI()
         self.gpsButton:SetScript("OnClick",function() EtherealUI:ToggleGPSUI() end)
         self.targetButton=MainBtn("Combat",true)
         self.targetButton:SetScript("OnClick",function() EtherealUI:ToggleCombatUI() end)
-        local row={self.journeyButton,self.pathButton,self.partyButton,self.questsButton,self.gpsButton,self.targetButton}
+        self.socialButton=MainBtn("Social",true)
+        self.socialButton:SetScript("OnClick",function() EtherealUI:ToggleSocialUI() end)
+        local function HeroBtn(text,fn)
+            local b=MainBtn(text,true); b:SetScript("OnClick",function() EtherealUI[fn](EtherealUI) end); return b
+        end
+        self.characterButton=HeroBtn("Character","ToggleCharacterUI")
+        self.loadoutsButton=HeroBtn("Loadouts","ToggleLoadoutsUI")
+        self.idleButton=HeroBtn("Idle","ToggleIdleUI")
+        -- To add a feature later, put its button in a category. Its menu grows to fit.
+        local groups={
+            {"Adventure",{self.journeyButton,self.questsButton,self.pathButton}},
+            {"Team",{self.partyButton,self.gpsButton,self.targetButton}},
+            {"Social",{self.socialButton}},
+            {"Hero",{self.characterButton,self.loadoutsButton,self.idleButton}},
+        }
+        self.socialButton:SetText("Invites")
+        local main=self.frame
+        local function CloseMenus()
+            for _,g in ipairs(groups) do g.menu:Hide() end
+        end
+        for _,g in ipairs(groups) do
+            local menu=CreateFrame("Frame",nil,main,"BackdropTemplate")
+            menu:SetFrameStrata("DIALOG"); menu:EnableMouse(true); menu:SetClampedToScreen(true)
+            menu:SetSize(136,#g[2]*26+16)
+            menu:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
+            menu:Hide(); g.menu=menu
+            for i,btn in ipairs(g[2]) do
+                btn:SetParent(menu); btn:ClearAllPoints(); btn:SetSize(116,22)
+                btn:SetPoint("TOP",menu,"TOP",0,-9-(i-1)*26)
+                btn:HookScript("OnClick",CloseMenus)
+            end
+            g.button=MainBtn(g[1],true)
+            g.button:SetScript("OnClick",function()
+                local show=not menu:IsShown()
+                CloseMenus()
+                if show then menu:Show() end
+            end)
+        end
+        -- red button matching the minimize button, with a gear on it
+        self.settingsButton=CreateFrame("Button",nil,main,"UIPanelButtonTemplate")
+        self.settingsButton:SetSize(22,22); self.settingsButton:SetPoint("TOPLEFT",main,"TOPLEFT",6,-6)
+        local gear=self.settingsButton:CreateTexture(nil,"OVERLAY")
+        gear:SetSize(14,14); gear:SetPoint("CENTER",self.settingsButton,"CENTER",0,0)
+        gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+        gear:SetDesaturated(true) -- silver gear; remove this line for gold
+        self.settingsButton:SetScript("OnClick",function() CloseMenus(); EtherealUI:OpenSettings() end)
+        -- small text so four buttons fit on one row
+        local row={}
+        for _,g in ipairs(groups) do row[#row+1]=g.button end
+        for _,btn in ipairs(row) do
+            btn:SetNormalFontObject("GameFontNormalSmall"); btn:SetHighlightFontObject("GameFontHighlightSmall")
+        end
         local function LayoutButtons()
-            local w=EtherealUI.frame:GetWidth()
-            local inset,gap=10,4
-            local bw=math.floor((w-(inset*2)-(gap*(#row-1)))/#row)
+            local inset,gap=8,3
+            local bw=math.floor((main:GetWidth()-inset*2-gap*(#row-1))/#row)
             for i,btn in ipairs(row) do
-                btn:ClearAllPoints()
-                btn:SetSize(bw,20)
-                btn:SetPoint("BOTTOMLEFT",EtherealUI.frame,"BOTTOMLEFT",inset+(i-1)*(bw+gap),8)
+                btn:ClearAllPoints(); btn:SetSize(bw,20)
+                btn:SetPoint("BOTTOMLEFT",main,"BOTTOMLEFT",inset+(i-1)*(bw+gap),7)
+            end
+            -- each menu sits above the whole main window, centered on its button
+            for i,g in ipairs(groups) do
+                g.menu:ClearAllPoints()
+                g.menu:SetPoint("BOTTOM",main,"TOPLEFT",inset+(i-1)*(bw+gap)+bw/2,4)
             end
         end
+        if main.SetResizeBounds then main:SetResizeBounds(260,70,500,300) end
+        main:SetHeight(70) -- compact size
+        if not EtherealUIDB.compactMain then EtherealUIDB.compactMain=true; main:SetWidth(260) end -- narrow once, then keep your width
+        main:HookScript("OnHide",CloseMenus)
         EtherealUI.LayoutMainButtons=LayoutButtons
         self.frame:SetScript("OnSizeChanged",function() LayoutButtons() end)
         LayoutButtons()

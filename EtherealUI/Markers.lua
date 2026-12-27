@@ -60,7 +60,12 @@ function EtherealUI:MarkersClear()
 end
 function EtherealUI:MarkerGo(i)
     local m=DB().list[i]; if not m then return end
+    local t=self.markerTrail
+    if t and t.mapID==m.mapID and t.x==m.x and t.y==m.y then
+        self:StopTrail(); print("|cff9d7bff[EtherealUI Markers]|r Trail stopped"); return
+    end
     self:SetWaypoint(m.mapID,m.x,m.y,m.name)
+    if self.StartTrail then self:StartTrail(m.mapID,m.x,m.y,m.name) end
     print("|cff9d7bff[EtherealUI Markers]|r Waypoint: "..m.name.." ("..ZoneName(m.mapID).." "..m.x..", "..m.y..")")
 end
 function EtherealUI:MarkersShowAll()
