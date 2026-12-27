@@ -103,6 +103,9 @@ function EtherealUI:CreateJourneyUI()
         local function HeroBtn(text,fn)
             local b=MainBtn(text,true); b:SetScript("OnClick",function() EtherealUI[fn](EtherealUI) end); return b
         end
+        self.friendsButton=HeroBtn("Friends","ToggleFriendsUI")
+        self.guildButton=HeroBtn("Guild","ToggleGuildUI")
+        self.hotkeysButton=HeroBtn("Hotkeys","ToggleHotkeysUI")
         self.characterButton=HeroBtn("Character","ToggleCharacterUI")
         self.loadoutsButton=HeroBtn("Loadouts","ToggleLoadoutsUI")
         self.idleButton=HeroBtn("Idle","ToggleIdleUI")
@@ -110,7 +113,7 @@ function EtherealUI:CreateJourneyUI()
         local groups={
             {"Adventure",{self.journeyButton,self.questsButton,self.pathButton}},
             {"Team",{self.partyButton,self.gpsButton,self.targetButton}},
-            {"Social",{self.socialButton}},
+            {"Social",{self.friendsButton,self.guildButton,self.socialButton,self.hotkeysButton}},
             {"Hero",{self.characterButton,self.loadoutsButton,self.idleButton}},
         }
         self.socialButton:SetText("Invites")

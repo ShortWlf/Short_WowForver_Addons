@@ -109,11 +109,7 @@ function EtherealUI:ShowMemberOnMap(name)
     if InCombatLockdown and InCombatLockdown() then Say("Open the map after combat."); return end
     if OpenWorldMap then OpenWorldMap(mapID)
     elseif WorldMapFrame then ShowUIPanel(WorldMapFrame) end
-    -- Map addons can jump back to your own zone while opening, so set his zone again
-    C_Timer.After(0.2,function()
-        if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(mapID) end
-        DrawMapPin()
-    end)
+    C_Timer.After(0.2,DrawMapPin)
 end
 
 if hooksecurefunc and SetItemRef then

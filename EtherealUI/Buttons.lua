@@ -42,6 +42,7 @@ function EtherealUI:ApplyButtons()
         b:Show()
     end
     for i=#d.list+1,#screen do screen[i]:Hide() end
+    if self.ApplyHotkeys then self:ApplyHotkeys() end
 end
 
 ---------------------------------------------------------------- Editor
@@ -133,6 +134,44 @@ local function Box(parent,x,y,w,h,multi)
     return e
 end
 
+-- Grid of the game's macro icons
+local picker,icons,iconPage=nil,{},1
+local function ShowIcons()
+    if not picker then
+        picker=CreateFrame("Frame",nil,panel,"BackdropTemplate")
+        picker:SetSize(264,300); picker:SetPoint("TOPLEFT",panel,"TOPRIGHT",4,0)
+        picker:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
+        picker:EnableMouse(true)
+        if GetMacroIcons then GetMacroIcons(icons) end
+        if GetMacroItemIcons then GetMacroItemIcons(icons) end
+        local cells={}
+        local function Fill()
+            local pages=math.max(1,math.ceil(#icons/36))
+            iconPage=(iconPage-1)%pages+1
+            for i,cell in ipairs(cells) do
+                local icon=icons[(iconPage-1)*36+i]
+                if type(icon)=="string" and not icon:find("\\") then icon="Interface\\Icons\\"..icon end
+                cell.value=icon; cell.tex:SetTexture(icon)
+                if icon then cell:Show() else cell:Hide() end
+            end
+        end
+        for i=1,36 do
+            local c=CreateFrame("Button",nil,picker); c:SetSize(38,38)
+            c:SetPoint("TOPLEFT",picker,"TOPLEFT",12+((i-1)%6)*40,-12-math.floor((i-1)/6)*40)
+            c.tex=c:CreateTexture(nil,"ARTWORK"); c.tex:SetAllPoints(c)
+            c:SetScript("OnClick",function(s) pickedIcon=s.value; slotIcon:SetTexture(s.value); picker:Hide() end)
+            cells[i]=c
+        end
+        local function Turn(text,point,x,step)
+            local b=CreateFrame("Button",nil,picker,"UIPanelButtonTemplate"); b:SetSize(80,22)
+            b:SetPoint(point,picker,point,x,12); b:SetText(text); b:SetScript("OnClick",function() iconPage=iconPage+step; Fill() end)
+        end
+        Turn("< Prev","BOTTOMLEFT",12,-1); Turn("Next >","BOTTOMRIGHT",-12,1)
+        Fill(); picker:Hide()
+    end
+    if picker:IsShown() then picker:Hide() else picker:Show() end
+end
+
 local function CreatePanel()
     panel=CreateFrame("Frame","EtherealUIButtonsPanel",UIParent,"BackdropTemplate")
     panel:SetSize(340,470); panel:SetPoint("CENTER",UIParent,"CENTER",240,20); panel:SetFrameStrata("HIGH")
@@ -153,8 +192,8 @@ local function CreatePanel()
     local slot=CreateFrame("Button",nil,panel)
     slot:SetSize(36,36); slot:SetPoint("TOPLEFT",panel,"TOPLEFT",286,-51)
     slotIcon=slot:CreateTexture(nil,"ARTWORK"); slotIcon:SetAllPoints(slot); slotIcon:SetTexture(QUESTION)
-    slot:SetScript("OnReceiveDrag",TakeCursor); slot:SetScript("OnClick",TakeCursor)
-    Text("Command (or drag a spell, item or macro onto the square)",18,-92)
+    slot:SetScript("OnReceiveDrag",TakeCursor); slot:SetScript("OnClick",function() if GetCursorInfo() then TakeCursor() else ShowIcons() end end)
+    Text("Command. Click the square for icons, or drag onto it.",18,-92)
     bodyBox=Box(panel,16,-106,308,96,true)
 
     saveBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")

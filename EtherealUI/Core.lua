@@ -1,6 +1,6 @@
 -- EtherealUI Core - WoW Forever 16001
 EtherealUI = EtherealUI or {}
-EtherealUI.version = "2.7.1"
+EtherealUI.version = "2.7.5"
 EtherealUI.modules = EtherealUI.modules or {}
 
 function EtherealUI:RegisterModule(name, module)

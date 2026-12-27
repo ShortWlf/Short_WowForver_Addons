@@ -47,7 +47,16 @@ function EtherealUI:PrintIntegrations()
 end
 
 -- x,y are 0-100 map coords like players type. Converts for TomTom (0-1).
+-- Changing map pins in combat gets "action blocked", so wait until combat ends
+local pending
+local waiter=CreateFrame("Frame"); waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+waiter:SetScript("OnEvent",function()
+    if pending then local p=pending; pending=nil; EtherealUI:SetWaypoint(p[1],p[2],p[3],p[4]) end
+    if EtherealUI.rebuildAfterCombat then EtherealUI.rebuildAfterCombat=nil; EtherealUI:QueueJourneyRebuild() end
+end)
+
 function EtherealUI:SetWaypoint(mapID, x, y, title)
+    if InCombatLockdown and InCombatLockdown() then pending={mapID,x,y,title}; return true, "after combat" end
     title = title or "EtherealUI Waypoint"
     -- Always set native super-tracked pin too: this is what shows on minimap
     if C_Map and C_Map.SetUserWaypoint and UiMapPoint then

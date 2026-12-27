@@ -11,6 +11,7 @@ local function Tracked(qid)
 end
 
 local function Toggle(qid)
+    if InCombatLockdown() then print("|cff9d7bff[EtherealUI Quests]|r Change tracking after combat."); return end
     if Tracked(qid) then
         C_QuestLog.RemoveQuestWatch(qid)
         if EtherealUI.ForgetQuest then EtherealUI:ForgetQuest(qid); EtherealUI:QueueJourneyRebuild() end
@@ -104,24 +105,41 @@ local function Row(i)
     row.web=Small("Web",216,38,ShowLink)
     row.share=Small("Share",256,46,Share)
     row.drop=Small("Drop",304,40,Drop)
+    -- zone header controls: click the name to fold it, "Only" folds every other zone
+    row.fold=CreateFrame("Button",nil,row); row.fold:SetSize(260,20); row.fold:SetPoint("LEFT",row,"LEFT",0,0)
+    row.fold:SetScript("OnClick",function(s) local c=DB().collapsed; c[s.zone]=not c[s.zone] or nil; EtherealUI:RefreshQuestsUI() end)
+    row.only=CreateFrame("Button",nil,row,"UIPanelButtonTemplate")
+    row.only:SetSize(52,20); row.only:SetPoint("LEFT",row,"LEFT",292,0); row.only:SetText("Only")
+    row.only:SetScript("OnClick",function(s)
+        for _,z in ipairs(EtherealUI.questZones or {}) do DB().collapsed[z]=z~=s.zone or nil end
+        EtherealUI:RefreshQuestsUI()
+    end)
+    row.fold:Hide(); row.only:Hide()
     rows[i]=row; return row
 end
 
 function EtherealUI:RefreshQuestsUI()
     if not panel or not panel:IsShown() then return end
     local n,total,tracked,header=0,0,0,nil
+    local d=DB(); d.collapsed=d.collapsed or {}
+    local hidden,zones=false,{}
     for i=1,C_QuestLog.GetNumQuestLogEntries() do
         local q=C_QuestLog.GetInfo(i)
         if q and q.isHeader then
-            header=q.title
+            header=q.title; zones[#zones+1]=q.title; hidden=d.collapsed[q.title] and true or false
         elseif q and not q.isHidden and q.questID and q.questID~=0 then
             if header then -- zone name above its quests
                 n=n+1; local h=Row(n); h.btn.questID=nil; h.btn:Hide(); h.web:Hide(); h.share:Hide(); h.drop:Hide()
-                h.label:SetText("|cff9d7bff"..header.."|r"); h:Show(); header=nil
+                local zone=header
+                h.label:SetText("|cff9d7bff"..(d.collapsed[zone] and "[+] " or "[-] ")..zone.."|r"); h:Show(); header=nil
+                h.fold.zone=zone; h.fold:Show(); h.only.zone=zone; h.only:Show()
             end
-            n=n+1; total=total+1
-            local row=Row(n); local on=Tracked(q.questID)
+            total=total+1
+            local on=Tracked(q.questID)
             if on then tracked=tracked+1 end
+            if not hidden then
+            n=n+1
+            local row=Row(n); row.fold:Hide(); row.only:Hide()
             row.btn.questID=q.questID; row.btn:SetText(on and "-" or "+"); row.btn:Show()
             row.web:Show()
             row.share:Show(); if CanShare(q.questID) then row.share:Enable() else row.share:Disable() end
@@ -130,8 +148,10 @@ function EtherealUI:RefreshQuestsUI()
             local done=C_QuestLog.IsComplete and C_QuestLog.IsComplete(q.questID)
             row.label:SetText((on and "|cffffd100" or "")..(q.title or "?")..(on and "|r" or "")..(done and " |cff00ff00(done)|r" or ""))
             row:Show()
+            end
         end
     end
+    self.questZones=zones
     for i=n+1,#rows do rows[i]:Hide() end
     content:SetHeight(math.max(1,n*24))
     countText:SetText(total.." quests, "..tracked.." tracked")
@@ -162,6 +182,16 @@ function EtherealUI:CreateQuestsUI()
     local scroll=CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-56)
     scroll:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-34,14)
+    local function All(text,x,folded)
+        local b=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+        b:SetSize(64,20); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,-12); b:SetText(text)
+        b:SetScript("OnClick",function()
+            DB().collapsed=DB().collapsed or {}
+            for _,z in ipairs(EtherealUI.questZones or {}) do DB().collapsed[z]=folded or nil end
+            EtherealUI:RefreshQuestsUI()
+        end)
+    end
+    All("Open All",14,false); All("Fold All",80,true)
     content=CreateFrame("Frame",nil,scroll); content:SetSize(344,1); scroll:SetScrollChild(content)
     local d=DB()
     if d.point then panel:ClearAllPoints(); panel:SetPoint(d.point,UIParent,d.relPoint or d.point,d.x or 0,d.y or 0) end

@@ -14,15 +14,39 @@ local function DB() EtherealUIDB.social=EtherealUIDB.social or {}; return Ethere
 local function Say(msg) print("|cff9d7bff[EtherealUI Social]|r "..msg) end
 local function Short(name) return name and (string.match(name,"^[^%-]+") or name) end
 
+-- "First Last-Realm", "First-Last" and "first last" should all match
+local function Key(name)
+    if not name then return nil end
+    name=name:lower():gsub("[%s%-']","")
+    return name
+end
+local function SameName(a,b)
+    a,b=Key(a),Key(b)
+    if not (a and b) then return false end
+    return a==b or a:find(b,1,true)==1 or b:find(a,1,true)==1
+end
+
 local function IsFriend(guid,name)
-    if guid then
-        if C_FriendList and C_FriendList.IsFriend and C_FriendList.IsFriend(guid) then return true end
-        if C_BattleNet and C_BattleNet.GetAccountInfoByGUID then
-            local info=C_BattleNet.GetAccountInfoByGUID(guid)
-            if info and info.isFriend then return true end
+    local C=C_FriendList
+    if guid and C and C.IsFriend and C.IsFriend(guid) then return true end
+    if C and C.GetNumFriends then
+        for i=1,C.GetNumFriends() do
+            local f=C.GetFriendInfoByIndex(i)
+            if f and ((guid and f.guid==guid) or SameName(f.name,name)) then return true end
         end
     end
-    return name and C_FriendList and C_FriendList.GetFriendInfo and C_FriendList.GetFriendInfo(Short(name))~=nil or false
+    if guid and C_BattleNet and C_BattleNet.GetAccountInfoByGUID then
+        local info=C_BattleNet.GetAccountInfoByGUID(guid)
+        if info and info.isFriend then return true end
+    end
+    if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+        for i=1,(BNGetNumFriends() or 0) do
+            local a=C_BattleNet.GetFriendAccountInfo(i)
+            local g=a and a.gameAccountInfo
+            if g and ((guid and g.playerGuid==guid) or SameName(g.characterName,name)) then return true end
+        end
+    end
+    return false
 end
 
 local function IsGuildie(guid,name)
@@ -37,7 +61,9 @@ end
 -- A stranger is neither a friend nor a guildmate
 local function Stranger(guid,name)
     if not (guid or name) then return false end -- can't tell, so leave it alone
-    return not IsFriend(guid,name) and not IsGuildie(guid,name)
+    local friend,guild=IsFriend(guid,name),IsGuildie(guid,name)
+    EtherealUI:DebugPrint("Social check "..tostring(name).." guid="..tostring(guid).." friend="..tostring(friend).." guild="..tostring(guild))
+    return not friend and not guild
 end
 
 local function OnEvent(_,event,...)
@@ -113,6 +139,7 @@ function EtherealUI:InitSocial()
     local f=CreateFrame("Frame")
     for _,e in ipairs({"PARTY_INVITE_REQUEST","GUILD_INVITE_REQUEST","DUEL_REQUESTED","TRADE_SHOW"}) do pcall(f.RegisterEvent,f,e) end
     f:SetScript("OnEvent",OnEvent)
+    if C_FriendList and C_FriendList.ShowFriends then C_FriendList.ShowFriends() end -- load the friends list
     local add=(ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
     if add then add("CHAT_MSG_WHISPER",HideWhisper) end
     if C_GuildInfo and C_GuildInfo.GuildRoster and IsInGuild and IsInGuild() then C_GuildInfo.GuildRoster() end

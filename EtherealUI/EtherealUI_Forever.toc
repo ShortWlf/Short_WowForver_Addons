@@ -20,4 +20,6 @@ Combat.lua
 Social.lua
 Buttons.lua
 Hero.lua
+Lists.lua
+Hotkeys.lua
 Settings.lua

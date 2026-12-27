@@ -51,8 +51,6 @@ local function OnLink(link)
     EtherealUI:SetWaypoint(mapID,tonumber(x),tonumber(y),"Party location")
     if InCombatLockdown and InCombatLockdown() then Say("Waypoint set. Open the map after combat."); return end
     if OpenWorldMap then OpenWorldMap(mapID) elseif WorldMapFrame then ShowUIPanel(WorldMapFrame) end
-    -- Map addons can jump back to your own zone while opening, so set the zone again
-    C_Timer.After(0.2,function() if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(mapID) end end)
 end
 
 -- Dotted trail from you to a spot (x and y are 0-100), redrawn as you move

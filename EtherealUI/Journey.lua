@@ -70,7 +70,7 @@ function EtherealUI:MarkQuestPickedUp(qid)
     if not qid or qid==0 then return end
     EtherealUIDB.journeyPickedUp=EtherealUIDB.journeyPickedUp or {}
     EtherealUIDB.journeyPickedUp[qid]=time and time() or 0
-    if self:GetConfig("autoTrackQuests") and C_QuestLog and C_QuestLog.AddQuestWatch then pcall(C_QuestLog.AddQuestWatch,qid) end
+    if not (InCombatLockdown and InCombatLockdown()) and self:GetConfig("autoTrackQuests") and C_QuestLog and C_QuestLog.AddQuestWatch then pcall(C_QuestLog.AddQuestWatch,qid) end
     if self:GetConfig("autoStartOnPickup") then self:PromoteQuest(qid) else Stamp(qid) end
     EtherealUI:DebugPrint("|cff9d7bff[EtherealUI Journey]|r Added picked up quest to journey: "..tostring(C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qid) or qid))
 end
@@ -170,6 +170,8 @@ function EtherealUI:MapWiseJourneyCandidates()
 end
 
 function EtherealUI:RebuildJourney(forcePrint)
+    -- no route work during combat: it causes hitches and blocked actions
+    if InCombatLockdown and InCombatLockdown() then self.rebuildAfterCombat=true; return end
     if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo) then return end
     EtherealUIDB.journeyPickedUp=EtherealUIDB.journeyPickedUp or {}
     RefreshTrackedSet()
@@ -294,7 +296,7 @@ function EtherealUI:EndJourney(clearTracked)
         if self.journey.waypointUID then pcall(TomTom.RemoveWaypoint,TomTom,self.journey.waypointUID) end
         for _,uid in ipairs(self.journey.waypointUIDs or {}) do pcall(TomTom.RemoveWaypoint,TomTom,uid) end
     end
-    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID,0) end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID and not (InCombatLockdown and InCombatLockdown()) then pcall(C_SuperTrack.SetSuperTrackedQuestID,0) end
     if C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
     local untracked=0
     if clearTracked then
@@ -364,7 +366,7 @@ function EtherealUI:QueueJourneyRebuild()
     -- Opening the panel rebuilds fresh, pickup/start rebuild directly.
     if not self.journey.active and not (self.journeyPanel and self.journeyPanel:IsShown()) then return end
     if rebuildQueued then return end; rebuildQueued=true
-    if C_Timer and C_Timer.After then C_Timer.After(0.6,function() rebuildQueued=false; EtherealUI:RebuildJourney() end)
+    if C_Timer and C_Timer.After then C_Timer.After(1.5,function() rebuildQueued=false; EtherealUI:RebuildJourney() end)
     else rebuildQueued=false; self:RebuildJourney() end
 end
 function EtherealUI:JourneyNext()
