@@ -1,6 +1,46 @@
 -- EtherealUI Journey UI section
 EtherealUI=EtherealUI or {}
-local panel, statusText, listText, startBtn
+local panel, statusText, startBtn
+local listContent,emptyText
+local listRows,openInfo={},{}
+
+-- Scrolling quest list with an Info button on each quest
+local function RefreshList()
+    if not listContent then return end
+    local list=EtherealUI.journey.list
+    local width=math.max(200,panel:GetWidth()-52)
+    listContent:SetWidth(width)
+    local y=0
+    for i,q in ipairs(list) do
+        local row=listRows[i]
+        if not row then
+            row=CreateFrame("Frame",nil,listContent)
+            row.label=row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+            row.label:SetPoint("TOPLEFT",row,"TOPLEFT",0,-5); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
+            row.info=CreateFrame("Button",nil,row,"UIPanelButtonTemplate")
+            row.info:SetSize(48,18); row.info:SetPoint("TOPRIGHT",row,"TOPRIGHT",0,-1)
+            row.info:SetScript("OnClick",function()
+                openInfo[row.questID]=not openInfo[row.questID] or nil
+                RefreshList()
+            end)
+            row.detail=row:CreateFontString(nil,"OVERLAY","GameFontDisableSmall")
+            row.detail:SetPoint("TOPLEFT",row,"TOPLEFT",10,-22); row.detail:SetJustifyH("LEFT"); row.detail:SetWordWrap(true)
+            listRows[i]=row
+        end
+        row.questID=q.questID
+        row.label:SetWidth(width-54); row.detail:SetWidth(width-12)
+        row.label:SetText(i..". "..q.title..(q.isComplete and " |cff00ff00[Turn In]|r" or "")..(q.pickedUp and " [new]" or ""))
+        local open=openInfo[q.questID]
+        row.info:SetText(open and "Close" or "Info")
+        row.detail:SetText(open and EtherealUI.QuestDetails and EtherealUI:QuestDetails(q.questID,q.logIndex) or "")
+        local h=open and (22+(row.detail:GetStringHeight() or 0)+6) or 22
+        row:SetSize(width,h); row:ClearAllPoints(); row:SetPoint("TOPLEFT",listContent,"TOPLEFT",0,-y)
+        row:Show(); y=y+h+2
+    end
+    for i=#list+1,#listRows do listRows[i]:Hide() end
+    listContent:SetHeight(math.max(1,y))
+    if #list==0 then emptyText:Show() else emptyText:Hide() end
+end
 
 function EtherealUI:RefreshJourneyUI()
     if not panel then return end
@@ -11,14 +51,7 @@ function EtherealUI:RefreshJourneyUI()
         else statusText:SetText("Journey not started\nTrack quests, then Start Journey") end
     end
     if startBtn then startBtn:SetText(j.active and "End Journey" or "Start Journey") end
-    if listText then
-        local lines={}
-        for i,q in ipairs(j.list) do
-            table.insert(lines,i..". "..q.title..(q.isComplete and " [Turn In]" or "")..(q.pickedUp and " [new]" or ""))
-            if i>=8 then table.insert(lines,"... +"..(#j.list-8).." more"); break end
-        end
-        listText:SetText(#lines>0 and table.concat(lines,"\n") or "No tracked / picked up quests")
-    end
+    RefreshList()
 end
 
 local function SaveJourneyPanel()
@@ -53,22 +86,26 @@ function EtherealUI:CreateJourneyUI()
     newBtn:SetScript("OnClick",function() EtherealUI:NewJourney() end)
     local rebuildBtn=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"); rebuildBtn:SetSize(130,24); rebuildBtn:SetPoint("TOPLEFT",clearBtn,"BOTTOMLEFT",0,-6); rebuildBtn:SetText("Rebuild Journey")
     rebuildBtn:SetScript("OnClick",function() EtherealUI:RebuildJourney(true) end)
-    listText=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); listText:SetPoint("TOPLEFT",rebuildBtn,"BOTTOMLEFT",0,-12); listText:SetWidth(268); listText:SetJustifyH("LEFT"); listText:SetJustifyV("TOP")
-    listText:SetPoint("BOTTOM",panel,"BOTTOM",0,16) -- long lists stop inside the box
+    local scroll=CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-203)
+    scroll:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-34,22)
+    listContent=CreateFrame("Frame",nil,scroll); listContent:SetSize(248,1); scroll:SetScrollChild(listContent)
+    emptyText=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall")
+    emptyText:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-207); emptyText:SetText("No tracked / picked up quests")
     panel:SetResizable(true)
-    if panel.SetResizeBounds then panel:SetResizeBounds(280,340,600,700) end
+    if panel.SetResizeBounds then panel:SetResizeBounds(280,360,600,700) end
     local grip=CreateFrame("Button",nil,panel); grip:SetSize(16,16); grip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-2,2)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"); grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"); grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnMouseDown",function() panel:StartSizing("BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp",function() panel:StopMovingOrSizing(); SaveJourneyPanel() end)
     panel:SetScript("OnSizeChanged",function(s,w,h)
         if statusText then statusText:SetWidth(math.max(100,w-32)) end
-        if listText then listText:SetWidth(math.max(100,w-32)) end
+        RefreshList()
     end)
     -- Restore remembered position/size/shown. No save yet = hidden by default.
     local s=EtherealUIDB.journeyPanel
     if s then
-        if s.width and s.height then panel:SetSize(math.max(280,s.width),math.max(340,s.height)) end
+        if s.width and s.height then panel:SetSize(math.max(280,s.width),math.max(360,s.height)) end
         if s.point then panel:ClearAllPoints(); panel:SetPoint(s.point,UIParent,s.relPoint or s.point,s.x or 0,s.y or 0) end
         if s.shown then panel:Show() else panel:Hide() end
     else
@@ -106,12 +143,13 @@ function EtherealUI:CreateJourneyUI()
         self.friendsButton=HeroBtn("Friends","ToggleFriendsUI")
         self.guildButton=HeroBtn("Guild","ToggleGuildUI")
         self.hotkeysButton=HeroBtn("Hotkeys","ToggleHotkeysUI")
+        self.waypointsButton=HeroBtn("Waypoints","ToggleWaypointsUI")
         self.characterButton=HeroBtn("Character","ToggleCharacterUI")
         self.loadoutsButton=HeroBtn("Loadouts","ToggleLoadoutsUI")
         self.idleButton=HeroBtn("Idle","ToggleIdleUI")
         -- To add a feature later, put its button in a category. Its menu grows to fit.
         local groups={
-            {"Adventure",{self.journeyButton,self.questsButton,self.pathButton}},
+            {"Adventure",{self.journeyButton,self.questsButton,self.pathButton,self.waypointsButton}},
             {"Team",{self.partyButton,self.gpsButton,self.targetButton}},
             {"Social",{self.friendsButton,self.guildButton,self.socialButton,self.hotkeysButton}},
             {"Hero",{self.characterButton,self.loadoutsButton,self.idleButton}},

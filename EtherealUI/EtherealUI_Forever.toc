@@ -20,7 +20,10 @@ Combat.lua
 Social.lua
 Buttons.lua
 Hero.lua
+Tracker.lua
+Waypoints.lua
 Lists.lua
 Hotkeys.lua
 Scale.lua
+Opacity.lua
 Settings.lua

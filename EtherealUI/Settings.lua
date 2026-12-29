@@ -6,8 +6,9 @@ local checks,pages,tabs={},{},{}
 -- To add an option later, add {key,label} to a tab (or add a whole new tab).
 -- store="social" options are saved with the Social features instead of the main config.
 local TABS={
-    {"General",{{"debug","Debug mode"},{"useTomTom","Use TomTom"}}},
-    {"Journey",{{"enableJourney","Enable Journey"},{"autoJourney","Auto Journey"},{"autoTrackQuests","Auto-track picked up quests"},
+    {"General",{{"simple","Quests panel: Simple Mode","quests"},{"hideQuestTracker","Hide the game's quest tracker (Quests section)"},{"debug","Debug mode"},{"useTomTom","Use TomTom"},
+        -- Journey options
+        {"enableJourney","Enable Journey"},{"autoJourney","Auto Journey"},{"autoTrackQuests","Auto-track picked up quests"},
         {"autoStartOnPickup","Picking up a quest starts the Journey"},{"showAllJourneyWaypoints","Minimap trail waypoints"},
         {"useMapWise","Use MapWise"},{"useQuestieDB","Use QuestieDB"},{"enablePath","Enable Path"}}},
     {"Map",{{"enableMarkers","Enable map markers"},{"autoShareMarkers","Auto-share new markers to party"}}},
@@ -17,12 +18,13 @@ local TABS={
         {"noWhisper","Hide whispers from strangers"}},store="social"},
 }
 
+local function Quests() EtherealUIDB.quests=EtherealUIDB.quests or {}; return EtherealUIDB.quests end
 local function Social() EtherealUIDB.social=EtherealUIDB.social or {}; return EtherealUIDB.social end
 
 function EtherealUI:RefreshSettings()
     for _,c in ipairs(checks) do
         local value
-        if c.store=="social" then value=Social()[c.key] else value=self:GetConfig(c.key) end
+        if c.store=="social" then value=Social()[c.key] elseif c.store=="quests" then value=Quests()[c.key] else value=self:GetConfig(c.key) end
         c.box:SetChecked(value and true or false)
     end
 end
@@ -40,7 +42,7 @@ end
 
 local function CreatePanel()
     panel=CreateFrame("Frame","EtherealUISettingsPanel",UIParent,"BackdropTemplate")
-    panel:SetSize(420,380); panel:SetPoint("CENTER",UIParent,"CENTER",0,40); panel:SetFrameStrata("HIGH")
+    panel:SetSize(420,500); panel:SetPoint("CENTER",UIParent,"CENTER",0,40); panel:SetFrameStrata("HIGH")
     panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=16,insets={left=5,right=5,top=5,bottom=5}})
     panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton"); panel:SetClampedToScreen(true)
     panel:SetScript("OnDragStart",function(s) s:StartMoving() end)
@@ -58,7 +60,7 @@ local function CreatePanel()
         page:SetPoint("TOPLEFT",panel,"TOPLEFT",14,-72); page:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-14,48)
         pages[i]=page
         for row,option in ipairs(tab[2]) do
-            local key,label,store=option[1],option[2],tab.store
+            local key,label,store=option[1],option[2],option[3] or tab.store
             local box=CreateFrame("CheckButton",nil,page,"UICheckButtonTemplate")
             box:SetPoint("TOPLEFT",page,"TOPLEFT",6,-(row-1)*30)
             local text=page:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
@@ -66,6 +68,11 @@ local function CreatePanel()
             box:SetScript("OnClick",function(s)
                 local on=s:GetChecked() and true or false
                 if store=="social" then Social()[key]=on; return end
+                if store=="quests" then
+                    Quests()[key]=on or nil
+                    if EtherealUI.RefreshQuestsUI then EtherealUI:RefreshQuestsUI() end
+                    return
+                end
                 EtherealUI:SetConfig(key,on)
                 if key=="enableJourney" and not on and EtherealUI.EndJourney then EtherealUI:EndJourney(false) end
             end)
@@ -73,7 +80,8 @@ local function CreatePanel()
         end
     end
     local reset=Button(panel,"Reset Defaults",130,function()
-        for _,o in ipairs(TABS[4][2]) do Social()[o[1]]=nil end
+        for _,o in ipairs(TABS[3][2]) do Social()[o[1]]=nil end
+        Quests().simple=nil
         EtherealUI:ResetConfig()
     end)
     reset:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",14,14)
@@ -83,6 +91,11 @@ local function CreatePanel()
     custom:SetPoint("LEFT",positions,"RIGHT",8,0)
     local scale=Button(panel,"UI Scale",width,function() if EtherealUI.ToggleScaleUI then EtherealUI:ToggleScaleUI() end end)
     scale:SetPoint("TOPLEFT",panel,"TOPLEFT",14+#TABS*(width+4),-40)
+    -- same as typing /reload
+    local reload=Button(panel,"Reload UI",90,function()
+        if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+    end)
+    reload:SetPoint("TOPLEFT",panel,"TOPLEFT",10,-10)
     ShowTab(1); panel:Hide()
     if UISpecialFrames then table.insert(UISpecialFrames,"EtherealUISettingsPanel") end -- Esc closes it
     EtherealUI.optionsPanel=panel

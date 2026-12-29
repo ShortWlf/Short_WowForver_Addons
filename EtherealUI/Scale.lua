@@ -7,12 +7,12 @@ local GROUPS={
     {"all","ALL EtherealUI"},
     {"main","Main window",{"EtherealUIFrame"}},
     {"journey","Journey and Path",{"EtherealUIJourneyPanel","EtherealUIPathPanel"}},
-    {"quests","Quests",{"EtherealUIQuestsPanel"}},
+    {"quests","Quests",{"EtherealUIQuestsPanel","EtherealUIWaypointsPanel"}},
     {"team","Party and GPS",{"EtherealUIPartyPanel","EtherealUIGPSPanel"}},
     {"markers","Markers",{"EtherealUIMarkersPanel"}},
     {"combat","Combat windows",{"EtherealUICombatPanel","EtherealUITargetPanel","EtherealUIMarkingPanel"}},
     {"social","Social windows",{"EtherealUISocialPanel","EtherealUIFriendsList","EtherealUIGuildList","EtherealUIHotkeyPanel"}},
-    {"hero","Hero windows",{"EtherealUIHeroCharacter","EtherealUIHeroLoadouts","EtherealUIHeroIdle"}},
+    {"hero","Hero windows",{"EtherealUIHeroCharacter","EtherealUIHeroLoadouts","EtherealUIHeroIdle","EtherealUITracker"}},
     {"settings","Settings and Button maker",{"EtherealUISettingsPanel","EtherealUIButtonsPanel"}},
     {"custom","Your on-screen buttons",{}},
 }
@@ -81,7 +81,7 @@ local function Create()
         sliders["size"..n]={SetValue=function() set(default); s:SetValue(default); show() end}
     end
     if EtherealUI.GetQuestsSize then
-        SizeSlider(1,"Quests width",360,700,function() return (EtherealUI:GetQuestsSize()) end,function(v) EtherealUI:SetQuestsSize(v,nil) end,400)
+        SizeSlider(1,"Quests width",360,760,function() return (EtherealUI:GetQuestsSize()) end,function(v) EtherealUI:SetQuestsSize(v,nil) end,500)
         SizeSlider(2,"Quests height",250,700,function() return (select(2,EtherealUI:GetQuestsSize())) end,function(v) EtherealUI:SetQuestsSize(nil,v) end,400)
     end
     local reset=CreateFrame("Button",nil,window,"UIPanelButtonTemplate")
@@ -103,7 +103,7 @@ f:SetScript("OnEvent",function(_,event)
         -- windows are built the first time they open, so rescale after any of these run
         for _,name in ipairs({"ToggleJourneyUI","TogglePathUI","ToggleQuestsUI","TogglePartyUI","ToggleGPSUI","ToggleMarkersUI","ToggleCombatUI",
             "ToggleTargetUI","ToggleMarkingUI","ToggleSocialUI","ToggleFriendsUI","ToggleGuildUI","ToggleHotkeysUI","ToggleCharacterUI",
-            "ToggleLoadoutsUI","ToggleIdleUI","ToggleButtonsUI","OpenSettings","ApplyButtons"}) do
+            "ToggleLoadoutsUI","ToggleIdleUI","ToggleWaypointsUI","ToggleButtonsUI","OpenSettings","ApplyButtons"}) do
             if EtherealUI[name] then hooksecurefunc(EtherealUI,name,function() EtherealUI:ApplyScale() end) end
         end
         C_Timer.After(1,function() EtherealUI:ApplyScale() end)

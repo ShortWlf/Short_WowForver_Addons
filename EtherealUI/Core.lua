@@ -1,6 +1,6 @@
 -- EtherealUI Core - WoW Forever 16001
 EtherealUI = EtherealUI or {}
-EtherealUI.version = "2.7.6"
+EtherealUI.version = "2.7.8"
 EtherealUI.modules = EtherealUI.modules or {}
 
 function EtherealUI:RegisterModule(name, module)
@@ -36,7 +36,7 @@ function EtherealUI:ApplyConfig()
     if not frame or not miniButton then return end
     -- the main window is never fully hidden (the - button still minimizes it)
     if EtherealUIDB.minimized == true then
-        frame:Hide(); miniButton:Show()
+        frame:Hide(); miniButton:SetFrameStrata("HIGH"); miniButton:EnableMouse(true); miniButton:Show()
     else
         miniButton:Hide(); frame:Show()
     end
@@ -65,8 +65,8 @@ local function CreateMiniButton()
     miniButton:SetSize(110,28); miniButton:SetPoint("CENTER",UIParent,"CENTER",0,120)
     miniButton:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=12,insets={left=4,right=4,top=4,bottom=4}})
     miniButton:SetMovable(true); miniButton:EnableMouse(true); miniButton:RegisterForDrag("LeftButton"); miniButton:SetClampedToScreen(true)
-    miniButton:SetScript("OnDragStart",function(self) self:StartMoving() end)
-    miniButton:SetScript("OnDragStop",function(self) self:StopMovingOrSizing(); SaveMini(); self.justDragged=true end)
+    miniButton:SetScript("OnDragStart",function(self) local x,y=GetCursorPosition(); self.dragX,self.dragY=x,y; self:StartMoving() end)
+    miniButton:SetScript("OnDragStop",function(self) self:StopMovingOrSizing(); SaveMini(); local x,y=GetCursorPosition(); self.justDragged=self.dragX and (math.abs(x-self.dragX)>4 or math.abs(y-self.dragY)>4) or false end)
     miniButton:SetScript("OnClick",function(self) if self.justDragged then self.justDragged=false; return end; EtherealUI:Restore() end)
     local icon=miniButton:CreateTexture(nil,"ARTWORK"); icon:SetSize(18,18); icon:SetPoint("LEFT",miniButton,"LEFT",6,0); icon:SetTexture("Interface\\Icons\\Spell_Arcane_TeleportStormwind")
     local text=miniButton:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); text:SetPoint("LEFT",icon,"RIGHT",4,0); text:SetText("|cff9d7bffEtherealUI|r +")
@@ -146,6 +146,8 @@ SlashCmdList["ETHEREALUI"]=function(msg)
     elseif msg=="markers" or msg=="marker" then if EtherealUI.ToggleMarkersUI then EtherealUI:ToggleMarkersUI() end
     elseif msg=="markers sync" then if EtherealUI.MarkersSyncGroup then EtherealUI:MarkersSyncGroup() end
     elseif msg=="markers share" then if EtherealUI.MarkersShareAll then EtherealUI:MarkersShareAll() end
+    elseif msg=="restore" or msg=="show" then EtherealUI:Restore()
+    elseif msg=="minimize" or msg=="hide" then EtherealUI:Minimize()
     elseif msg=="debug" then EtherealUI:SetConfig("debug", not EtherealUI:GetConfig("debug")); print("[EtherealUI] Debug = "..tostring(EtherealUI:GetConfig("debug")))
     else EtherealUI:Toggle() end
 end

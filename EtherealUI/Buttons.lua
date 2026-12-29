@@ -112,6 +112,21 @@ local function ClearEditor()
     nameBox:SetText(""); bodyBox:SetText(DEFAULT); slotIcon:SetTexture(QUESTION); saveBtn:SetText("Create Button")
 end
 
+-- Action bars only take real game macros, so make one from the button and put it on the cursor
+local function ToBar(e)
+    if not e or InFight() then return end
+    e.macro=e.macro or ("E:"..string.sub(e.name,1,14))
+    local icon=e.custom and e.icon or "INV_MISC_QUESTIONMARK" -- the ? lets #showtooltip pick the icon
+    local index=GetMacroIndexByName(e.macro)
+    if index and index>0 then EditMacro(index,e.macro,icon,e.body)
+    else
+        local ok,new=pcall(CreateMacro,e.macro,icon,e.body)
+        if not ok or not new then Say("Couldn't make the macro. Your macro list may be full."); return end
+    end
+    PickupMacro(e.macro)
+    Say("Drop it on an action bar slot.")
+end
+
 local function Save()
     if InFight() then return end
     local name=strtrim(nameBox:GetText() or "")
@@ -123,6 +138,10 @@ local function Save()
     if pickedByHand then e.custom=true end
     e.timer=nil
     if not editing then d.list[#d.list+1]=e end
+    -- keep the action bar copy up to date
+    if e.macro and (GetMacroIndexByName(e.macro) or 0)>0 then
+        EditMacro(GetMacroIndexByName(e.macro),e.macro,e.custom and e.icon or "INV_MISC_QUESTIONMARK",e.body)
+    end
     ClearEditor(); RefreshList(); EtherealUI:ApplyButtons()
 end
 
@@ -172,12 +191,16 @@ RefreshList=function()
             row=CreateFrame("Frame",nil,listFrame); row:SetSize(286,22)
             row:SetPoint("TOPLEFT",listFrame,"TOPLEFT",0,-(i-1)*24)
             row.label=row:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-            row.label:SetPoint("LEFT",row,"LEFT",2,0); row.label:SetWidth(170)
+            row.label:SetPoint("LEFT",row,"LEFT",2,0); row.label:SetWidth(116)
+            -- drag the name straight onto a bar, or use the To Bar button
+            row:EnableMouse(true); row:RegisterForDrag("LeftButton")
+            row:SetScript("OnDragStart",function() ToBar(DB().list[i]) end)
             row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
             local function Small(text,x,w,fn)
                 local s=CreateFrame("Button",nil,row,"UIPanelButtonTemplate")
                 s:SetSize(w,20); s:SetPoint("LEFT",row,"LEFT",x,0); s:SetText(text); s:SetScript("OnClick",fn)
             end
+            Small("To Bar",122,54,function() ToBar(DB().list[i]) end)
             Small("Edit",178,48,function()
                 local item=DB().list[i]; if not item then return end
                 editing,pickedIcon=i,item.icon
